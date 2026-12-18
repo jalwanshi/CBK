@@ -54,8 +54,8 @@ export function LoginPage() {
   }
 
   const bgImageSrc = isDark
-    ? '/brand/generated/login-hero-bg.webp'
-    : '/brand/generated/login-hero-bg-light.webp';
+    ? '/brand/generated/journey-dark.webp'
+    : '/brand/generated/journey-light.webp';
   const logoSrc = isDark ? '/brand/generated/logo-dark.png' : '/brand/generated/logo-light.png';
 
   return (

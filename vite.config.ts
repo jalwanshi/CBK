@@ -37,10 +37,9 @@ export default defineConfig({
         'brand/generated/icon-maskable-512.png',
         'brand/generated/logo-light.png',
         'brand/generated/logo-dark.png',
-        'brand/generated/login-hero-bg.webp',
-        'brand/generated/login-hero-bg-light.webp',
-        'brand/generated/home-hero-dark.jpg',
-        'brand/generated/home-hero-light.jpg',
+        'brand/generated/swift.webp',
+        'brand/generated/journey-dark.webp',
+        'brand/generated/journey-light.webp',
         'brand/generated/hero-suv.webp',
       ],
       workbox: {

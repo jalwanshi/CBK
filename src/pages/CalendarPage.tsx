@@ -506,7 +506,7 @@ export function CalendarPage() {
         <div className="space-y-3">
           {/* Monthly Executive KPI Card */}
           <div
-            className="grid grid-cols-3 divide-x divide-[var(--border)]/65 rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--surface)] px-1.5 py-2.5 sm:px-4 sm:py-3"
+            className="journey-month grid grid-cols-3 divide-x divide-[var(--border)]/65 rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--surface)] px-1.5 py-2.5 sm:px-4 sm:py-3"
             style={{ boxShadow: 'var(--shadow-sm)' }}
           >
             <div className="min-w-0 px-1 text-center sm:px-3">
@@ -848,7 +848,7 @@ export function CalendarPage() {
               </div>
 
               {/* 7-Column Calendar Cells */}
-              <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
+              <div key={monthTitle} className="journey-days grid grid-cols-7 gap-1 sm:gap-1.5">
                 {monthCells.map((cell, cellIdx) => {
                   const dayItems = indicatorsByYmd.get(cell.ymd) ?? [];
                   const isSelected = cell.ymd === selectedYmd;
@@ -876,6 +876,9 @@ export function CalendarPage() {
                     >
                       <button
                         type="button"
+                        aria-pressed={isSelected}
+                        aria-current={isToday ? "date" : undefined}
+                        aria-label={cell.ymd}
                         onClick={() =>
                           handleSelectDay(cell.ymd, cell.inCurrentMonth)
                         }

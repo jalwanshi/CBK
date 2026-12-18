@@ -2,13 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { m, useReducedMotion } from 'motion/react';
 import { hasAnimatedOnce, markAnimatedOnce } from '../lib/motionOnce';
 
-export function PageTransition({
-  children,
-  routeKey,
-}: {
-  children: ReactNode;
-  routeKey?: string;
-}) {
+export function PageTransition({ children, routeKey }: { children: ReactNode; routeKey?: string }) {
   return (
     <div
       key={routeKey}
@@ -31,9 +25,7 @@ export function StaggerItem({
   onceKey?: string;
 }) {
   const reduce = useReducedMotion();
-  const alreadyDoneRef = useRef(
-    onceKey ? hasAnimatedOnce(`stagger:${onceKey}:${index}`) : false,
-  );
+  const alreadyDoneRef = useRef(onceKey ? hasAnimatedOnce(`stagger:${onceKey}:${index}`) : false);
 
   useEffect(() => {
     if (onceKey && !alreadyDoneRef.current) {
@@ -74,48 +66,44 @@ export function AnimatedNumber({
   animationKey?: string;
 }) {
   const reduce = useReducedMotion();
-  const hasAnimatedRef = useRef(
-    animationKey ? hasAnimatedOnce(`num:${animationKey}`) : false,
+  const key = animationKey && `num:${animationKey}`;
+  const [display, setDisplay] = useState(() =>
+    reduce || document.hidden || (key && hasAnimatedOnce(key)) ? value : 0,
   );
-  const [display, setDisplay] = useState(value);
+  const started = useRef(false);
 
   useEffect(() => {
-    // Only animate count-up once per visit; subsequent updates (filter/refetch/theme) update directly
-    if (reduce || hasAnimatedRef.current || (typeof document !== 'undefined' && document.hidden)) {
-      hasAnimatedRef.current = true;
+    if (reduce || document.hidden || !value || started.current || (key && hasAnimatedOnce(key))) {
       setDisplay(value);
       return;
     }
 
-    hasAnimatedRef.current = true;
-    if (animationKey) {
-      markAnimatedOnce(`num:${animationKey}`);
-    }
-
-    const startVal = 0;
-    const endVal = value;
-    const duration = 300;
-    const startTime = performance.now();
-    let raf = 0;
-
+    // Mark on the first frame. StrictMode can cancel an effect before it paints.
+    let start: number | undefined;
+    let frame = requestAnimationFrame(tick);
     function tick(now: number) {
-      if (typeof document !== 'undefined' && document.hidden) {
-        setDisplay(endVal);
+      if (start === undefined) {
+        start = now;
+        started.current = true;
+        if (key) markAnimatedOnce(key);
+      }
+      const progress = Math.min(1, (now - start) / 300);
+      if (document.hidden || progress === 1) {
+        setDisplay(value);
         return;
       }
-      const p = Math.min(1, (now - startTime) / duration);
-      const eased = 1 - Math.pow(1 - p, 3);
-      setDisplay(startVal + (endVal - startVal) * eased);
-      if (p < 1) {
-        raf = requestAnimationFrame(tick);
-      } else {
-        setDisplay(endVal);
-      }
+      setDisplay(Math.trunc(value * (1 - (1 - progress) ** 3)));
+      frame = requestAnimationFrame(tick);
     }
+    return () => cancelAnimationFrame(frame);
+  }, [value, reduce, key]);
 
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [value, reduce, animationKey]);
-
-  return <span className="tabular-nums">{format(display)}</span>;
+  return (
+    <>
+      <span className="sr-only">{format(value)}</span>
+      <span className="tabular-nums" aria-hidden="true">
+        {format(display)}
+      </span>
+    </>
+  );
 }

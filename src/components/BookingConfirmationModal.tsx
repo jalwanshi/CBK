@@ -1,3 +1,5 @@
+import { mobileText } from '../i18n/translations';
+
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { m, useReducedMotion } from 'motion/react';
@@ -24,6 +26,8 @@ export interface ConfirmedBookingSummaryData {
   totalReceived: number;
   balanceDue: number;
   isDraft: boolean;
+  celebrate?: boolean;
+  edited?: boolean;
   isOfflineQueued?: boolean;
   hideViewBooking?: boolean;
   receiptUrl?: string | null;
@@ -41,7 +45,7 @@ export function BookingConfirmationModal({
   data: ConfirmedBookingSummaryData | null;
   onClose: () => void;
 }) {
-  const { t } = usePreferences();
+  const { t, lang } = usePreferences();
   const { showToast } = useToast();
   const reduceMotion = useReducedMotion();
   const [resolvedReceiptUrl, setResolvedReceiptUrl] = useState<string | null>(
@@ -136,11 +140,7 @@ export function BookingConfirmationModal({
       // Ignore clipboard permission denials
     }
   }
-  const routeText = [
-    data.booking.pickup,
-    data.stopsText,
-    data.booking.drop_place,
-  ]
+  const routeText = [data.booking.pickup, data.stopsText, data.booking.drop_place]
     .filter(Boolean)
     .join(' → ');
 
@@ -148,47 +148,30 @@ export function BookingConfirmationModal({
     ? t.bookingV3.sync.offlineNotice
     : data.isDraft
       ? t.bookingV3.statuses.booking.draft
-      : t.bookings.confirmation.title;
+      : data.edited
+        ? mobileText(lang)('edited')
+        : t.bookings.confirmation.title;
   const titleWords = heroTitleText.trim().split(' ');
   const heroLastWord = titleWords.length > 1 ? titleWords.pop() : '';
   const heroLeadWords = titleWords.join(' ');
-  const tripDatesText = summary.scheduleLabel || formatTripDateSpan(
-    summary.booking.start_at,
-    summary.booking.end_at,
-  );
+  const tripDatesText =
+    summary.scheduleLabel || formatTripDateSpan(summary.booking.start_at, summary.booking.end_at);
   const fuelType = summary.booking.vehicle?.fuel_type;
 
   return (
     <Modal
       open={Boolean(data)}
       title={
-        data.isDraft
-          ? t.bookingV3.statuses.booking.draft
-          : t.bookingV3.actions.downloadConfirmation
+        data.isDraft ? t.bookingV3.statuses.booking.draft : t.bookingV3.actions.downloadConfirmation
       }
       onClose={onClose}
       size="md"
       hideHeader
     >
-      <div className="relative space-y-2.5 overflow-hidden">
-        {/* Subtle decorative corner accents matching SafarBook brand tokens */}
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 120 72"
-          className="pointer-events-none absolute -top-4 -left-5 h-16 w-28 opacity-90 print:hidden"
-        >
-          <path d="M0,0 L120,0 Q56,14 0,68 Z" fill="var(--primary)" />
-          <path d="M0,58 Q48,14 114,0 L120,0 Q56,22 0,72 Z" fill="var(--accent)" />
-        </svg>
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 120 72"
-          className="pointer-events-none absolute -top-4 -right-5 h-16 w-28 opacity-80 print:hidden"
-        >
-          <path d="M120,0 L0,0 Q64,14 120,68 Z" fill="var(--primary)" />
-          <path d="M120,58 Q72,14 6,0 L0,0 Q64,22 120,72 Z" fill="var(--accent)" />
-        </svg>
-
+      <div
+        data-celebrate={Boolean(data.celebrate)}
+        className="journey-success relative space-y-2.5 overflow-hidden"
+      >
         {/* Top-right floating Close button */}
         <button
           type="button"
@@ -199,45 +182,25 @@ export function BookingConfirmationModal({
           <Icon name="x" size={18} />
         </button>
 
-        {/* Celebratory Car + Check Hero */}
-        <div className="relative z-[1] flex flex-col items-center pt-1 text-center">
-          <div className="relative flex flex-col items-center">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute top-2 h-20 w-36 rounded-full bg-[var(--success-soft)]/80 blur-md"
+        <div role="status" className="receipt-heading">
+          {data.celebrate && !data.isOfflineQueued && !data.isDraft ? (
+            <div className="stamp" aria-hidden="true">
+              <span>
+                <i />
+                <i />
+              </span>
+              {Array.from({ length: 8 }, (_, n) => (
+                <b key={n} style={{ transform: 'rotate(' + n * 45 + 'deg)' }}>
+                  <i />
+                </b>
+              ))}
+            </div>
+          ) : (
+            <Icon
+              name={data.isOfflineQueued ? 'clock' : data.isDraft ? 'receipt' : 'fileCheck'}
+              size={24}
             />
-            <m.div
-              aria-hidden="true"
-              initial={reduceMotion ? false : { opacity: 0, scale: 0.4 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.3, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
-              className="pointer-events-none absolute inset-x-0 top-0 h-10 print:hidden"
-            >
-              <span className="absolute top-1 -left-7 h-2 w-1 rotate-[-35deg] rounded-full bg-[var(--accent)]" />
-              <span className="absolute top-0 left-1 h-2 w-1 rotate-[20deg] rounded-full bg-[var(--success)]" />
-              <span className="absolute top-0 right-1 h-2 w-1 rotate-[-20deg] rounded-full bg-[var(--success)]" />
-              <span className="absolute top-1 -right-7 h-2 w-1 rotate-[35deg] rounded-full bg-[var(--accent)]" />
-            </m.div>
-            <m.div
-              initial={reduceMotion ? false : { opacity: 0, scale: 0.55 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
-              className="relative z-10 flex h-9 w-9 items-center justify-center rounded-full bg-[var(--success)] text-[var(--on-success)] shadow-[var(--shadow-sm)] ring-4 ring-[var(--surface)]"
-            >
-              <Icon name="check" size={18} strokeWidth={2.75} />
-            </m.div>
-            <m.img
-              src="/brand/generated/hero-suv.webp"
-              alt={summary.booking.vehicle?.name ?? 'SafarBook'}
-              width={160}
-              height={74}
-              initial={reduceMotion ? false : { opacity: 0, x: -28 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.3, delay: 0.04, ease: [0.22, 1, 0.36, 1] }}
-              className="relative z-[5] -mt-2 h-14 w-auto object-contain drop-shadow-sm sm:h-16"
-            />
-          </div>
-
+          )}
           <m.div
             initial={reduceMotion ? false : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
@@ -247,7 +210,7 @@ export function BookingConfirmationModal({
             <h3 className="mt-0.5 font-heading text-xl leading-tight font-extrabold text-[var(--text)]">
               {heroLeadWords ? `${heroLeadWords} ` : ''}
               {heroLastWord ? (
-                <span className="italic text-[var(--accent)]">{heroLastWord}</span>
+                <span className="italic text-[var(--ink-gold)]">{heroLastWord}</span>
               ) : null}
             </h3>
             <p className="mt-0.5 text-xs text-[var(--text-muted)]">
@@ -298,9 +261,7 @@ export function BookingConfirmationModal({
                   {t.bookingV3.fields.bookingDate}
                 </p>
                 <p className="mt-0.5 text-xs leading-tight font-bold text-[var(--text)] tabular-nums">
-                  {formatDateDDMMYYYY(
-                    summary.booking.booking_date ?? summary.booking.created_at,
-                  )}
+                  {formatDateDDMMYYYY(summary.booking.booking_date ?? summary.booking.created_at)}
                 </p>
               </div>
             </div>
@@ -344,7 +305,11 @@ export function BookingConfirmationModal({
             </div>
 
             <div className="flex shrink-0 items-center gap-1 text-[11px] font-bold text-[var(--text)] tabular-nums">
-              <Icon name="calendar" size={16} className="shrink-0 scale-90 text-[var(--text-muted)]" />
+              <Icon
+                name="calendar"
+                size={16}
+                className="shrink-0 scale-90 text-[var(--text-muted)]"
+              />
               <span>{tripDatesText}</span>
             </div>
           </div>
@@ -391,16 +356,14 @@ export function BookingConfirmationModal({
           {summary.bookingFee > 0 ? (
             <p className="mt-1.5 text-center text-[11px] font-medium text-[var(--text-muted)] tabular-nums">
               {t.bookingV3.advanceOptions.bookingFeeAmountLabel}:{' '}
-              <strong className="text-[var(--text)]">
-                {formatINR(summary.bookingFee)}
-              </strong>{' '}
-              ({t.bookings.paidLabel}: {formatINR(summary.bookingFeePaid)})
+              <strong className="text-[var(--text)]">{formatINR(summary.bookingFee)}</strong> (
+              {t.bookings.paidLabel}: {formatINR(summary.bookingFeePaid)})
             </p>
           ) : null}
         </m.div>
 
         {/* Shareable Booking Receipt Link Card */}
-        {canShareLink ? (
+        {canShareLink && (resolvingLink || resolvedReceiptUrl) ? (
           <m.div
             initial={reduceMotion ? false : { opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}

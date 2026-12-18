@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, m } from 'motion/react';
+import { AnimatePresence, m, useReducedMotion } from 'motion/react';
 import { usePreferences } from '../context/PreferencesContext';
 import { Icon } from './Icon';
 
@@ -55,6 +55,7 @@ export function BottomSheet({
   hideHeader = false,
 }: BottomSheetProps) {
   const { t } = usePreferences();
+  const reduceMotion = useReducedMotion();
   const titleId = useId();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const bodyRef = useRef<HTMLDivElement | null>(null);
@@ -253,10 +254,10 @@ export function BottomSheet({
     <AnimatePresence>
       {open ? (
         <m.div
-          initial={{ opacity: 0 }}
+          initial={reduceMotion ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.16 }}
+          transition={{ duration: reduceMotion ? 0 : 0.16 }}
           style={
             viewportBox
               ? {
@@ -267,7 +268,7 @@ export function BottomSheet({
               : undefined
           }
           className="fixed inset-x-0 top-0 bottom-0 z-[var(--z-sheet)] flex items-end justify-center bg-[#061121]/65 p-0 min-[840px]:items-center min-[840px]:p-4 print:hidden"
-          role="dialog"
+          data-sheet role="dialog"
           aria-modal="true"
           aria-labelledby={hideHeader ? undefined : titleId}
           aria-label={hideHeader ? title : undefined}
@@ -278,10 +279,10 @@ export function BottomSheet({
           <m.div
             ref={containerRef}
             tabIndex={-1}
-            initial={{ y: 36, opacity: 0.92 }}
+            initial={reduceMotion ? false : { y: 36, opacity: 0.92 }}
             animate={{ y: dragOffsetY, opacity: 1 }}
             exit={{ y: 40, opacity: 0 }}
-            transition={{ type: 'spring', stiffness: 400, damping: 35 }}
+            transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 400, damping: 35 }}
             style={{
               maxHeight: maxSheetHeightPx ? `${maxSheetHeightPx}px` : '92dvh',
               ...(minSheetHeightPx ? { minHeight: `${minSheetHeightPx}px` } : {}),
@@ -328,7 +329,7 @@ export function BottomSheet({
             <div
               ref={bodyRef}
               style={{ WebkitOverflowScrolling: 'touch' }}
-              className={`min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y px-[var(--space-4)] pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-[var(--space-5)] ${
+              className={`sheet-body min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y px-[var(--space-4)] pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-[var(--space-5)] ${
                 hideHeader ? 'pt-2 sm:pt-4' : 'pt-[var(--space-4)]'
               }`}
             >

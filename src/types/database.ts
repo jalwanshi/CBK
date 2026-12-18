@@ -258,6 +258,7 @@ export interface BookingPricingSnapshot {
 export interface BookingWithRelations {
   id: string;
   owner_id?: string;
+  archived_at?: string | null;
   booking_number?: string | null;
   booking_date?: string | null;
   vehicle_id: string;

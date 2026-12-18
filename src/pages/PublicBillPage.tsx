@@ -49,12 +49,13 @@ export function PublicBillPage() {
   useEffect(() => {
     let active = true;
     async function load() {
+      setPayload(null);
+      setError(null);
       if (!supabase || !billId || !token) {
         setLoading(false);
         return;
       }
       setLoading(true);
-      setError(null);
       try {
         const { data, error: rpcErr } = await supabase.rpc('get_public_bill', {
           p_bill_id: billId,
@@ -64,7 +65,10 @@ export function PublicBillPage() {
         if (rpcErr) {
           setError(rpcErr.message);
         } else {
-          setPayload((data ?? null) as PublicBillPayload | null);
+          const result = data as PublicBillPayload | null;
+          const snapshot = result?.bill?.snapshot;
+          setPayload(snapshot?.trip && snapshot.amounts && snapshot.owner &&
+            snapshot.customer && snapshot.vehicle && Array.isArray(result?.payments) ? result : null);
         }
       } catch (err) {
         if (active) setError(err instanceof Error ? err.message : String(err));

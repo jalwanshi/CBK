@@ -1,3 +1,5 @@
+import { mobileText } from '../i18n/translations';
+import { VehiclePhoto } from '../components/VehiclePhoto';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -174,7 +176,8 @@ export function BookingFormPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { user, profile } = useAuth();
-  const { t } = usePreferences();
+  const { t,lang } = usePreferences();
+  const mobile=mobileText(lang);
   const { showToast } = useToast();
 
   const todayYmd = useMemo(() => toISTDateInput(), []);
@@ -185,6 +188,10 @@ export function BookingFormPage() {
   const prefilledVehicleId = searchParams.get('vehicle') ?? '';
 
   const [step, setStep] = useState<WizardStep>(1);
+  const previousStep=useRef<WizardStep>(1);
+  const savingLock=useRef(false);
+  const backward=previousStep.current>step;
+  useEffect(()=>{previousStep.current=step},[step]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [mobileSummaryOpen, setMobileSummaryOpen] = useState(false);
@@ -1054,6 +1061,8 @@ export function BookingFormPage() {
     const isOffline =
       typeof navigator !== 'undefined' && navigator.onLine === false;
 
+    if(savingLock.current)return;
+    savingLock.current=true;
     setSavingTarget(mode);
     try {
       let generatedBkNo = isEdit
@@ -1317,11 +1326,14 @@ export function BookingFormPage() {
         totalReceived: feePaidNowNum + adjAdvancePaidNum,
         balanceDue: liveFinance.totalOutstanding,
         isDraft: mode === 'draft',
+        celebrate: mode==='confirm' && !isEdit,
+        edited:isEdit,
         receiptUrl,
       });
     } catch (err) {
       setSubmitError(getDbErrorKind(err)==='doubleBooking'?t.bookings.doubleBookingError:(err as Error)?.message??String(err));
     } finally {
+      savingLock.current=false;
       setSavingTarget(null);
     }
   }
@@ -1592,12 +1604,13 @@ export function BookingFormPage() {
             <button
               type="button"
               disabled={savingTarget !== null}
+              data-confirm={confirmedModalData?.celebrate?'done':savingTarget==='confirm'?'waiting':'ready'}
               onClick={() => void handleSaveBooking('confirm')}
               className="inline-flex min-h-[48px] flex-auto items-center justify-center gap-1 rounded-full bg-[var(--accent)] px-3.5 text-xs font-bold whitespace-nowrap text-[var(--on-accent)] shadow-[var(--shadow-sm)] transition active:scale-[0.98] hover:bg-[var(--accent-hover)] disabled:opacity-60 sm:gap-1.5 sm:px-4 sm:text-sm"
             >
-              <Icon name="checkCircle" size={16} className="shrink-0" />
+              <Icon name={savingTarget==='confirm'?'refresh':'checkCircle'} size={16} className="shrink-0" />
               <span>
-                {savingTarget === 'confirm'
+                {confirmedModalData?.celebrate?mobile('success'):savingTarget === 'confirm'
                   ? t.common.saving
                   : isEdit
                     ? t.common.save
@@ -1646,9 +1659,10 @@ export function BookingFormPage() {
 
         {/* 6-Step Horizontal Connected Stepper */}
         <nav
-          aria-label="Booking steps"
+          data-wizard aria-label={mobile("step")}
           className="relative rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-1.5 py-2.5 shadow-[var(--shadow-sm)] sm:px-4 sm:py-3"
         >
+          <header className="step-caption"><span>{mobile('step')} {step} / 6</span><strong>{STEP_LABELS[step-1].label}</strong></header>
           <div
             aria-hidden="true"
             className="pointer-events-none absolute top-[24px] right-[8.5%] left-[8.5%] h-[2px] bg-[var(--border)] sm:top-[28px]"
@@ -1664,7 +1678,7 @@ export function BookingFormPage() {
               const completed = step > item.num;
               return (
                 <button
-                  key={item.num}
+                  key={item.num} aria-label={item.label} aria-current={active?"step":undefined} data-filled={active||completed}
                   type="button"
                   onClick={() => {
                     if (item.num < step) {
@@ -1718,8 +1732,8 @@ export function BookingFormPage() {
         ) : null}
 
         {/* Main Grid: Active Wizard Step + Desktop Sticky Financial Summary (Steps 4–6) */}
-        <div className="grid gap-4 lg:grid-cols-12 lg:items-start">
-          <div key={step} className={`sb-step space-y-4 ${step >= 4 ? 'lg:col-span-8' : 'lg:col-span-12'}`}>
+        <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
+          <div key={step} data-backward={backward} data-stage={step} className={`sb-step min-w-0 space-y-4 ${step >= 4 ? 'lg:col-span-8' : 'lg:col-span-12'}`}>
             {/* STEP 1: CUSTOMER INFORMATION */}
             {step === 1 ? (
               <section className={cardClass}>
@@ -2350,13 +2364,7 @@ export function BookingFormPage() {
                             className="flex w-full items-center gap-3 text-left"
                           >
                             <div className="flex h-14 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[var(--surface)]/90 p-1">
-                              <img
-                                src={photoUrl || '/brand/generated/hero-suv.webp'}
-                                alt={v.name}
-                                className={`h-full w-full ${
-                                  photoUrl ? 'rounded-lg object-cover' : 'object-contain'
-                                }`}
-                              />
+                              <VehiclePhoto name={v.name} url={photoUrl} />
                             </div>
                             <div className="min-w-0 flex-1">
                               <p className="break-words text-sm font-extrabold text-[var(--text)]">
@@ -2494,7 +2502,7 @@ export function BookingFormPage() {
                   <label className="block text-xs font-semibold text-[var(--text-muted)]">
                     {t.bookingV3.fields.viaStops}
                   </label>
-                  <div className="flex gap-2">
+                  <div className="journey-via flex gap-2">
                     <div className="min-w-0 flex-1">
                       <IconInputRow icon="mapPin">
                         <input

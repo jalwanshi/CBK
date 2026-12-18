@@ -1,3 +1,4 @@
+import { VehiclePhoto } from '../components/VehiclePhoto';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Icon } from '../components/Icon';
 import { CarIcon, PlusIcon } from '../components/Icons';
@@ -88,7 +89,6 @@ export function VehiclesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showInactive, setShowInactive] = useState(false);
-  const [brokenPhotoIds, setBrokenPhotoIds] = useState<Record<string, boolean>>({});
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Vehicle | null>(null);
@@ -114,7 +114,6 @@ export function VehiclesPage() {
         setError(fetchError.message);
       } else {
         setVehicles((data ?? []) as Vehicle[]);
-        setBrokenPhotoIds({});
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -399,6 +398,8 @@ export function VehiclesPage() {
           icon={<CarIcon className="h-7 w-7" />}
           title={t.vehicles.emptyTitle}
           description={t.vehicles.emptyDescription}
+          actionLabel={t.vehicles.addButton}
+          onAction={openNewModal}
         />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
@@ -406,7 +407,6 @@ export function VehiclesPage() {
             const signedPhoto = vehicle.photo_path
               ? signedUrls[vehicle.photo_path]
               : undefined;
-            const showPhoto = Boolean(signedPhoto && !brokenPhotoIds[vehicle.id]);
             const fuelTypeKey: FuelType = vehicle.fuel_type ?? 'diesel';
 
             return (
@@ -423,7 +423,7 @@ export function VehiclesPage() {
                 <div
                   className="relative h-44 w-full overflow-hidden bg-[var(--surface-sunken)]"
                   style={
-                    showPhoto
+                    signedPhoto
                       ? undefined
                       : {
                           background: `linear-gradient(135deg, ${vehicle.color}22 0%, ${vehicle.color}08 100%)`,
@@ -436,27 +436,7 @@ export function VehiclesPage() {
                     aria-hidden="true"
                   />
 
-                  {showPhoto ? (
-                    <img
-                      src={signedPhoto}
-                      alt={vehicle.name}
-                      loading="lazy"
-                      onError={() =>
-                        setBrokenPhotoIds((prev) => ({ ...prev, [vehicle.id]: true }))
-                      }
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-slate-400 dark:text-slate-500">
-                      <CarIcon
-                        className="h-11 w-11"
-                        style={{ color: vehicle.color }}
-                      />
-                      <span className="font-mono text-xs font-semibold tracking-wider text-slate-500 dark:text-slate-400">
-                        {vehicle.reg_number}
-                      </span>
-                    </div>
-                  )}
+                  <VehiclePhoto name={vehicle.name} url={signedPhoto} banner />
 
                   <div className="absolute right-2.5 bottom-2.5 left-2.5 flex flex-wrap items-center justify-between gap-1.5">
                     <div className="flex flex-wrap items-center gap-1.5">

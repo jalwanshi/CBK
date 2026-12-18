@@ -1,0 +1,325 @@
+SAFARBOOK
+Mobile-first product redesign + Owner Controlled Delete • Original Navy & Gold theme
+
+ROLE AND OUTCOME
+
+Act as a principal mobile product designer, interaction designer, React engineer and accessibility specialist. Work inside the existing SafarBook owner PWA. Design a completely new visual experience for an owner who may be standing outdoors, holding a phone in one hand, taking a trip request while another customer is waiting to pay.
+
+Treat a new booking as the signature experience of the product. Give it a beautiful entry, a calm form, a decisive confirmation button, a crisp green tick and a small burst of light. Make ordinary tasks equally polished. Users should be able to work quickly without waiting for animations.
+
+Priority order
+1. Make the phone experience outstanding, starting with iPhone 11 at 414 × 896 CSS pixels in portrait.
+2. Make it work on small and large Android phones, other iPhones, mobile browsers and installed PWAs.
+3. Adapt the same product to foldables, landscape, tablets, laptops and wide desktops.
+4. Keep the customer's shared documents clear on mobile and accurate on paper.
+
+Preserve the SafarBook name, recognizable logo, existing working features and business rules. Rebuild the visual hierarchy, composition, navigation treatment, interactions, typography and component states. A color swap or a reskin of the previous dashboard fails this brief.
+
+01  THE DESIGN MUST LOOK NEW
+
+The previous dashboard used a large greeting, a scenic car photograph behind revenue, three totals inside that banner, four pastel icon tiles, a conventional trip card and a circular gold + in the dock. Retire that composition. Do not reproduce it with different colors. Do not use a large scenic car photo as the home screen's focal point.
+
+Use a contemporary travel itinerary as the organizing idea. Let the route, the time and the owner's next action drive the page. Use fine route lines, precise time labels, carefully spaced numbers and the existing navy and warm gold accents to connect the dashboard, booking list, schedule, confirmation and ticket. Never add a decorative element that looks interactive unless it works.
+
+Keep the original SafarBook navy and gold theme throughout. In Light mode use the previous cool off-white canvas, white surfaces and navy typography. In Dark mode use the previous deep navy background and lighter navy cards. Keep the logo unchanged. Preserve the gold accents on the New booking action, create menu, selected items, booking confirmation controls and sign-in. Use emerald for successful saves and red for destructive actions. The user chose the SafarBook-UI-Update.zip palette. Keep it consistent across layout changes, screen sizes, themes and PWA startup.
+
+Make the interface recognizable in grayscale. Cover the logo on both the old and new dashboard screenshots. If their silhouettes, visual priorities and control placement still look alike, redesign again before moving on.
+
+02  DESIGN THE IPHONE 11 HOME SCREEN FIRST
+
+Build the following screen using live application components and synthetic data in previews. Reserve actual platform safe areas. Never draw a fake clock, notch, status bar, device frame or home indicator inside application code.
+
+Top bar
+- Use a small SafarBook wordmark on the left. Use an outlined bell with a restrained unread dot and a compact profile control on the right. Keep the icon and wordmark aligned on one optical baseline.
+- Below it, show “Today” with a short date and a compact calendar shortcut. Drop the oversized welcome message. Owner identity belongs in the profile control.
+- Only show a connection or pending-sync notice when it carries useful information.
+
+The next journey
+- Give the next actionable trip the best position on the screen. If a journey is already in progress, prioritize the ongoing journey according to the existing status logic.
+- Create a single white itinerary panel with one fine border. Put the departure time in a narrow left column, two connected route markers in the middle and large stacked origin and destination labels to the right. Show pickup and drop details in smaller type only where available.
+- Example for a design preview only. Show “11:30 AM”, “Ayodhya”, “Lucknow”, “Rohan Singh”, “Ertiga” and “₹2,500 due”. Do not invent an ETA, live tracking, vehicle location or distance.
+- Keep a small, legible status with icon and text. Put vehicle identification and a discreet thumbnail below the route. Give “Start trip” a navy button in Light and a gold button in Dark and place a labeled or accessible phone control beside it. Show “Continue trip”, “Settle trip” or another action only when the underlying application permits it.
+- Make the panel body open details. Buttons inside it must never also trigger navigation. Use correct interactive HTML without nested buttons.
+- If there are no trips today, show the actual next scheduled trip with its date, or an elegant empty state with New Booking. Never render fabricated business numbers.
+
+Money and today's remaining work
+- Below the trip, use one navy financial section with light text and gold highlights divided by fine lines. Show revenue for the chosen period, outstanding balance with its true scope, and a small period selector. Use aligned, tabular figures. Keep existing counts and other metrics reachable through clearly labeled summaries or links.
+- A compact “Up next” timeline can show the next two real trips. If no additional trip exists, hide the empty rows. Keep reminders and expiring documents easy to reach.
+- Financial actions open the correct destinations. Pending money should open the existing pending-bookings view. Revenue should open Accounts.
+- No carousel for important amounts. No duplicated total across multiple decorative panels.
+
+Thumb navigation
+- Use a grounded white or navy dock with a thin top rule. Keep Home, Bookings, centered create action, Calendar and More in their existing order on phones. Preserve access to Bills from all existing paths.
+- Replace the large floating yellow circle with a gold rounded rectangle nested in the dock. Use a compact plus icon and “New” where space permits. On narrow phones retain the icon and accessible label. Use navy ink on the gold action.
+- On Home, provide a prominent direct “New booking” action with a small sparkle icon, paired with a quieter “Record payment” action in a slim action row. The center create menu retains New Booking, Add Payment and Add Vehicle. Do not add a second floating button or cover the final list item.
+- If no trip exists, place the direct New booking CTA in the empty state and remove its duplicate from the action row. Keep Record payment reachable.
+- Animate a small selection marker across the active tab. The tab label stays readable. The create menu opens above the thumb, stays clear of safe areas and closes on outside tap, Back or Escape.
+
+At default text size on the 414 × 896 reference device, the next trip, amount due, primary trip action and booking creation must be visible without scrolling. Let secondary content scroll. On smaller phones or with enlarged text, prioritize legibility and let content reflow vertically.
+
+03  VISUAL SYSTEM AND TYPOGRAPHY
+
+Reuse the original tokens defined in src/index.css and src/premium.css. Keep the following existing screen colors. Use the original gold action gradient and dark navy foreground. Preserve the #0B1F3A PWA launch color and the theme metadata in index.html and src/lib/themeTokens.ts. Keep mobile layout CSS independent of the brand palette. Check contrast in both modes.
+
+Role                        Light         Dark
+Canvas                      #F4F7FB       #081526
+Surface                     #FFFFFF       #11233A
+Raised surface              #FFFFFF       #172E4B
+Secondary surface           #EEF3F9       #192F49
+Primary text                #102540       #F4F8FF
+Secondary text              #52657F       #AABDD4
+Primary action              #102846       #FFC353
+Gold accent                 #F6B83E       #FFC353
+Gold highlight              #FFCF69       #FFCF69
+Gold text on surface        #855309       #FFD078
+Financial panel             #0C2240       #0C2240
+Subtle divider              #E0E7EF       #283D56
+
+Typography
+- Use the existing locally hosted Plus Jakarta Sans variable font for Latin display and interface text, and Noto Sans Devanagari for Hindi. Check rendered font loading and glyph fallback, including ₹, arrows and Hindi vowel marks. Avoid artificial bolding. Use only licensed local assets.
+- Use a confident display weight around 750 for the time or key amount, 700 for titles, 600 for actions and 450–500 for supporting text. Avoid making every word bold.
+- Reference sizes in CSS pixels. Main title 26/32, route 21/27, key amount 28/34, section title 17/23, body 15/22, control text 16/22, metadata 13/18 and navigation 11–12/16. Editable controls always compute to at least 16px on phones.
+- Tighten spacing slightly for large Latin headings. Keep normal spacing and generous line height in Hindi. Use tabular numerals and Indian grouping. Protect currency digits from splitting across lines. Reflow large values such as ₹12,34,567.50 into their own row before truncating anything important.
+- Make empty space intentional. Use 4px spacing increments, 16–20px page gutters, 12–16px internal spacing, 20–28px between sections, 12–14px control radii and 18–22px on a small number of featured panels.
+- Prefer one dominant surface per screen. Use section headings, insets and separators for the rest. Avoid repeating cards inside cards.
+
+Icons
+- Use the existing Icon wrapper and Lucide map. Keep strokes around 1.9, consistent rounded ends, optically centered 20–24px icons, and 16px secondary symbols where supported. Add missing mappings centrally.
+- Give the app a recognizable set of related symbols. Use a circular pickup dot, a route line and destination pin for journeys, a calendar with a plus for booking, a wallet for payment, a receipt for bills, and a circled check for confirmation.
+- Use a four-point sparkle as a restrained accent on the New booking action and in the successful booking animation. Align it to the icon grid. Decorative sparkles are hidden from assistive technology and never accept pointer events.
+- Give every icon-only action an accessible name, a visible focus state and a hit area of at least 44 × 44px. Aim for 48–52px controls for frequent actions. Use icons with labels for meaningful statuses.
+- Use real uploaded vehicle photos first, labeled matching stock illustrations second, neutral car icons last. Keep images secondary to the route and money. Do not show an Ertiga for a different model.
+
+04  SIGNATURE EXPERIENCE — NEW BOOKING AND THE GREEN TICK
+
+Implement the complete interaction as a sequence of real application states. The interaction must remain responsive even when the user moves quickly, goes offline or returns from the background.
+
+A. New booking entry
+- Present a warm gold New booking button, a calendar-plus icon on the left and one small four-point sparkle near the icon. Maintain a clear, bold text label.
+- On the first eligible appearance, let the sparkle fade and rotate a few degrees once. No endless shimmer. On press, compress the control to 0.98 scale over 120ms, then release. Provide immediate visual response to keyboard activation too.
+- When opened from the dock, the plus rotates into a close icon. Three clearly labeled actions rise a few pixels in sequence. Selecting New Booking closes the menu and opens the first step in one coordinated motion.
+- Bring in the first step from the right with a short fade. Place focus logically without unnecessarily opening the keyboard or jumping the scroll position.
+
+B. Six-step booking
+- Replace the cramped strip of six tiny labels with a compact top line such as “Step 3 of 6”, a descriptive heading and a slim segmented progress indicator. Show the completed sections in a tappable summary only where existing navigation allows it.
+- On Next, move the outgoing content slightly left as the next content enters from the right. Reverse on Back. Move the progress fill using transform. Keep titles, action bar and viewport stable.
+- A selected vehicle or fare type gains a clear outline, a soft tinted surface and a small check icon. The state must also be apparent through text or accessible selection. Use a short confirmation response on the selected control.
+- Preserve entered data when moving between steps. Surface errors beside each field and move focus to the first invalid control. No form shaking or repeated error popups.
+
+C. Confirm booking button
+- On Review, show one large “Confirm booking” control within the sticky action bar. Keep amount due and customer context readable before confirmation.
+- On valid press, immediately lock repeat activation through the existing submission guard. Preserve button width, text alignment and focus. Replace the leading icon with a restrained spinner and show “Confirming…”. Do not invent a percentage or delay the real transaction.
+- Keep the button in its working state until the actual save result is known. UI changes must never issue a second request, allocate a new booking number, send a message or write another payment.
+
+D. Confirmed booking celebration
+- Trigger only once for an actual new confirmed booking after the existing data layer reports success. Use the real booking result. A render, sync refresh, theme change, Back navigation or reopening a receipt must not replay it.
+- 0–140ms after success. Fade the spinner away. Reveal an emerald success surface with a short check icon and “Confirmed”. Use two opacity layers if needed to avoid animating layout or background color.
+- 70–290ms. Present the confirmation sheet with a gentle upward movement. Move attention to a 60–68px emerald circle with a white tick. Let the circle scale from 0.84 to 1 while fading in. Never scale the entire sheet.
+- 150–370ms. Make the tick appear to draw in two strokes. Reveal its short arm first and then its long arm using transform-origin and scale on two masked segments. Keep the final check crisp and centered. Give it enough contrast in both themes.
+- 220–500ms. Release six tiny four-point sparks and two short dots in a controlled ring around the tick. Use emerald, pale mint and one tiny warm-gold accent. Animate opacity, translation and subtle rotation only. The sparks travel about 14–30px, then disappear. Keep them clear of the booking number, text and close button. No full-screen particle shower, bouncing car or looping confetti.
+- 260–520ms. Reveal “Booking confirmed”, the booking number, then the receipt rows using a short stagger. Make close and receipt actions usable as soon as the sheet opens. The whole celebration should land in roughly half a second, with each individual motion kept short.
+- Keep the final success state visible until the owner dismisses it or picks an action. Show View booking as the clear continuation. Keep WhatsApp, copy link, print and share available only when supported by the existing flow. Do not auto-share anything.
+
+E. Alternate outcomes
+- Draft saved. Show a subdued document-check icon, “Draft saved” and a resume option.
+- Offline queued. Show an amber clock or cloud icon with clear pending-sync wording. Do not show the green confirmed tick.
+- Save failure or availability conflict. Preserve all form input, show the actual actionable error, unlock safe retry and focus the relevant field. Never show a success effect.
+- Existing booking edited. Use a quiet “Changes saved” response. Never replay the new-booking celebration.
+- Payment received. Use a smaller emerald check and a short balance update tied to the actual payment result. Avoid a second large celebration. Refunds, reversals and outstanding balances need their own accurate labels.
+- Reduced motion. Display the final icon, heading, amounts and actions immediately. No movement, sparkle, stagger, spinning or count-up. Announce the result once with a suitable live region.
+
+05  MOTION THROUGHOUT THE PRODUCT
+
+Use motion/react with the project's LazyMotion setup, shared motion primitives, CSS media queries and existing once-per-visit helpers. Standardize two easing curves. Use a smooth ease-out for content entry and a slightly faster ease-in for exit. Use the existing 120–320ms range for each movement. Compose short overlapping movements for larger sequences.
+
+- Splash. Animate a small route mark and logo while the real session initializes. Never add artificial waiting time. Avoid replay on normal resume.
+- Login. Reveal the wordmark, headline and Google button in a subtle 30ms stagger. Resolve the preferred theme before first paint.
+- Home. Bring in the itinerary with a 6–8px lift. Draw attention to the next route by revealing a short line between two stops once. No decorative map or fake GPS.
+- Money. Count the hero value once after real data arrives, over about 280ms. Display the exact final amount instantly for reduced motion, print, assistive technology and editing. Never count up every list row.
+- Tabs. Move the active indicator over 180–220ms. Crossfade content with no lateral page jump or header movement.
+- Detail and Back. Use 12–20px of horizontal travel over 220–280ms. Reverse on Back. Preserve the prior list position. Keep route changes interruptible.
+- Cards. The first few list items may enter with 25–35ms offsets. Stop after 4–6 visible items. Scrolling, refetching and changing a filter must not trigger a cascade.
+- Bottom sheets. The handle follows the finger. Release toward the correct snap point with limited spring. Backdrop fades independently. Preserve drag-to-dismiss, accessible close, focus trap and return focus. Respect the 90dvh cap.
+- Calendar. Slide incoming weeks or months in the intended direction over 200–240ms. Move the selected date indicator without resizing the grid. Keep Today distinct from Selected.
+- Filters. Keep the selected option visible. Move the selection background, then replace results without losing scroll or briefly flashing the empty state.
+- Journey. On a confirmed trip start, animate a small marker along a short route segment once. Do not suggest live tracking. Completion should show a settled state only after the current owner-confirmation process succeeds.
+- Pull to refresh. Show progress as the user pulls, trigger once, keep current data visible and settle back after the real request. Avoid simultaneous browser refresh.
+- Shimmer. Match the exact shape of each screen. Confine the shimmer to loading placeholders. Do not put a shimmer overlay across a loaded screen.
+- Deletion. Swiping reveals actions. A deliberate confirmation performs the existing action. On confirmed removal, fade and shift the row, then let the remaining rows settle. Never visually remove a failed or unsynced record permanently.
+- Theme switch. Crossfade only the affected surfaces if practical. Keep focus, active form state and scroll stable.
+- Printing. Disable all motion, transitions, transforms and decorative effects. Show final values at full opacity.
+
+Do not animate the same element simultaneously in CSS and Motion. Limit work to composited transforms and opacity, with no per-frame layout reads or full-list React renders. Use a clear pressed state on every actionable surface. Avoid feedback on non-interactive rows. Cancel timers and animation frames on unmount. Support reduced motion from first render, including imperative scroll calls.
+
+06  REDESIGN EVERY EXISTING SCREEN AND OVERLAY
+
+Login and onboarding
+Keep the previous day and night Ayodhya vehicle artwork, logo and gold Google sign-in button. Load the correct local image for the active theme, avoid layout shift and respect reduced motion. Preserve language selection, privacy, terms, authentication recovery, configuration errors, profile completion and upload states. Never add fake sign-in methods.
+
+Bookings list
+Use a compact chronological agenda grouped by meaningful dates while preserving existing sort and filters. Provide a prominent search field, a filter button with applied count, and clearly accessible status filters. Give each row a narrow time column, route markers and readable destination. Follow with customer, vehicle and booking reference. Use a right-aligned due amount when space permits and a full-width financial row when narrow. Preserve Total, Received, Balance and independent booking, trip and payment information.
+Use one context-sensitive primary action and a clearly visible more menu. Keep existing long press and swipe actions. Do not require hidden gestures to find a feature. Make the pending-payment view open with the correct filter. Preserve filtered position when returning from details.
+
+New Booking and Edit Booking
+Apply the motion and layout rules from section 04 to all six steps. Preserve all current fields and validation, even when they appear only in certain business configurations.
+1. Customer. Combine fast search, recent or existing customer results where available and Add new. Show name, phone, supported alternate details and address. Preserve duplicate checks.
+2. Schedule. Visually distinguish the booking date from departure and return. Show departure and return as connected blocks with separate date and time inputs. Present actual availability and conflict messages at the relevant point.
+3. Vehicle and route. Lead with selected trip type, availability, vehicle photo and identification. Use a connected pickup, optional via stops and drop layout. Keep multi-car selection, current distance handling and trip-type rules. Do not invent routing, autocomplete or pricing services.
+4. Pricing. Show the existing fixed, per-kilometre and base-plus-distance modes as clear selectable options. Display only relevant fields. Maintain existing extras, tax treatment and discounts. Show the existing fare breakdown without recalculating it in UI code.
+5. Advance and fee. Distinguish an adjustable advance from a separate booking fee with concise microcopy in all languages. Support zero advance and current payment modes. Keep the amount entered and the resulting balance easy to compare.
+6. Review. Present the itinerary first, followed by customer, vehicle, fare, payment and amount due. Give each section an accessible Edit action wherever the existing flow permits. Keep Save Draft visually secondary. Confirm exactly once.
+Use an in-context draft recovery prompt. Protect unsaved edits on Back. Never erase entries during a layout or theme change.
+
+Booking details and journey management
+Use an itinerary header, booking reference, status and next action. Keep the independent booking, journey, payment and invoice states visible. Group customer and call controls, schedule, vehicle and registration, odometer, route, fare breakdown, payments, receipts, owner expenses and profit, invoices and activity. Make secondary sections expandable with their state retained. Do not bury outstanding amounts.
+Redesign start-trip, cancellation, deletion, overdue-completion suggestions, reissue and confirmation dialogs. Show the affected record and consequence precisely. Preserve existing permissions, reasons and irreversible-action safeguards.
+
+OWNER CONTROLLED DELETE • REQUIRED FOR THIS RELEASE
+
+The owner needs to release a vehicle, tidy a list or correct a mistaken entry. Each task has a different effect. Add a single localized “Manage booking” entry in the detail screen and the list action menu. Swiping may reveal this entry. A swipe, long press or single tap must never delete a record. Use a compact sheet on phones and a keyboard-accessible dialog on wide screens. Show the reference, journey date, customer and route before any action. Keep the close control visible and respect safe areas, language, theme, text scaling and reduced motion. Use neutral icons for management, archive and restore. Reserve danger styling for irreversible actions.
+
+A. Cancel booking
+Use the existing cancellation flow for eligible trips. Display the amount received, refund breakdown and retained advance or fee using the existing finance functions. Respect existing constraints on a trip already under way, completed or cancelled. Preserve the original booking, payment ledger, expense history, audit and invoice amendments. Release the vehicle reservations after the server accepts cancellation. Record the actual refund status. Never imply that a cash, bank or UPI transfer took place just because the owner recorded a ledger entry. Do not silently refund or forfeit any payment.
+
+B. Archive booking and restore
+Add a nullable archived_at timestamp independent of booking_status, journey_status and payment status. Hide archived rows from ordinary booking list filters and counts. Give the Archived filter its own count and search. Include a reminder in Pending Money that archived balances remain in reports. Keep archived reservations active in conflict checks, calendar, journey reminders and operational views. Preserve all accounting, owner exports, receipts and valid sharing links. Clearly state that archiving does not free the vehicle. Restore returns the same ID to its current operational state without posting revenue, creating another booking or reserving a car twice. Verify both operations online, make them idempotent and log the transition.
+
+C. Permanent delete for test bookings or incorrect entries
+1. This is an online owner-only correction. Check local offline work for this trip. Require the owner to reconcile unsynced changes on other devices. No offline queue or client-side cascade for deletion. If migration 005 is missing, show a useful explanation. Never fall back to direct table deletion.
+2. Fetch an owner-scoped preview from the database. Show the current booking reference, date, route, fare, net received and remaining balance. List linked payments and refunds, expenses, bills and adjustment records with counts, amounts, dates or identifiers. Explain which records will disappear, including assignments and draft links. No payout or refund is initiated. Explain what will survive, including the customer, vehicle, number sequences and deletion audit.
+3. Protect bookings with issued, finalized, printed, replaced or adjusted invoices, earlier issuance evidence on cancelled bills, legacy invoice references or correction history. Preserve the original numbers, snapshots and amendment chain. Direct the owner to revision or credit note and archive. Protect ongoing trips, unresolved refunds, pending payments and dependencies across trips. A blocked review cannot proceed. No override switch.
+4. Verify the signed-in owner on the server with auth.uid(), the session identifier and a recent authentication event in the verified JWT. Require a supported authentication method within the last ten minutes. Token refresh alone is insufficient. If stale, use the existing Google sign-in flow and ask the owner to reopen the booking. Never collect a Google password, log tokens, store a local bypass PIN or add a privileged key to the app.
+5. First confirmation requires an explicit choice of Test booking or Incorrect entry and an unchecked acknowledgement of consequences. Have the server prepare a cryptographically random, single-use ticket that expires in three minutes, bound to owner, session, booking, reviewed revision and reason. For the final confirmation, require the exact booking number, falling back to the booking UUID if unnumbered. Use a clearly labeled destructive button, disabled until the reference matches. Keep a safe exit. No green booking-success animation here.
+6. Lock and recheck all dependencies, document protections, verified session and preview revision at commit. Reject stale or replayed confirmations. In one transaction remove only eligible linked expenses, payments, unissued document records, assignments and the selected booking. Preserve unrelated data. Retain a minimal audit and replay marker so an old backup or offline resubmission cannot silently recreate the deleted ID or submission key. Explain that older backups may fail to import as a result. On failure roll back every write. If the response is lost, require a refresh before retrying.
+7. On confirmed success invalidate owner-scoped financial read caches while keeping unsynced work. Refresh lists and recompute the dashboard, customer balances, payment totals, reports, expenses and vehicle availability from the existing authoritative data on reload. Do not apply manual counter offsets. Explain the impact of a disconnected second device. Never promise remote erasure of backups, external receipts or previously shared files.
+
+Database boundary and tests
+- Deliver supabase/migrations/005_owner_controls.sql as an additive, transactional migration after 004. Preserve core app_schema_version() = 4. Give the owner feature a separate RPC capability check. Use booking_controls_v5 with preview, archive, restore, prepare and delete. Limit execution to authenticated owners, pin the search path, isolate private tickets and deletion markers, enforce ownership on every action, revoke direct client booking DELETE and retain existing ledger safeguards. Add no paid service. Leave the production database, repository and deployment untouched.
+- Test using synthetic records in an isolated database and mocked browser sessions. Cover cancellation with refund and retained money, unchanged balances after archive and restore, archived vehicle conflicts, wrong owner, expired authentication, wrong typed number, missing or reused ticket, changed linked amounts, failed writes, stale backup replay and issued invoices with amendments. Confirm a valid test booking with a payment and expenses can be removed. Compare owner totals and unaffected rows before and after. Check both languages plus Hinglish. Keep a clear record of tests actually run.
+
+Settlement
+Use a compact running summary and clearly numbered groups for actual return, readings, distance, approved fare, additional charges, discount, GST, previous advances and fees, money collected now and final breakdown. Place totals where they can be checked against input. Keep the final action reachable when the keyboard opens. Respect existing payment and journey completion rules.
+
+Calendar
+Start with a clear month title and compact date controls. Include Month, Week, Day and Upcoming as supported. Use a clean date grid and a time-based agenda beneath the selected date. Show selected, today, booked and unavailable dates with different shapes or symbols plus accessible labels. Use only a few meaningful vehicle colors with a legend. Keep filters and existing availability logic. Match horizontal swipes to month changes while preserving vertical scroll. Add explicit previous and next buttons. On wide screens put the agenda beside the calendar.
+
+Vehicles
+Lead with vehicle identification and a well-cropped real photograph on a calm solid surface. Include registration, seats, fuel, active status, base price, per-km rate, expiry warnings and existing actions. Keep image upload, remove, retry and permission states. Provide meaningful fallback art with no misleading car model. No giant marketing photo above every vehicle.
+
+Customers and saved routes
+Create compact, searchable lists with initials or route symbols, legible phone and address information, customer history, existing balance information and direct actions. Show recent or saved places only if supplied by the existing app. Make call, edit and route reuse easy to discover. Respect privacy on public views.
+
+Accounts, expenses and reports
+Use a period heading and clearly labeled selection. Give net profit, received money and outstanding money deliberate visual hierarchy. Separate earned revenue, advances, booking fees, GST, expenses, payment modes and vehicle financial breakdowns. Preserve reporting definitions and date scopes. Use quiet chart axes, informative tooltips and a compact numeric alternative. Keep exports accessible. Support negative amounts and long currency values. Redesign expense creation, edit, filter and validation states consistently.
+
+Bills, booking receipts, payment receipts and customer links
+Use a compact document list with type, reference, relevant date, customer, amount and state. Design booking confirmation as a travel ticket with a restrained route motif, payment receipt as a concise proof of payment, and invoice as a formal document. Avoid mixing up their meanings.
+In the phone layout, use stacked groups with readable figures, a high-contrast total, a clear due amount and a safe action area. Preserve document fields, GST details, QR, UPI links, invoice numbers, history, share, print and downloads where supported. Public documents must never expose owner profit, private costs or internal notes.
+Create a separate white A4 print layout even in dark mode. Keep crisp selectable text, logical page breaks, repeating table headings where appropriate, right-aligned currency, and unobstructed QR codes. Remove controls and decorative animation. Test long multi-page documents, Indian digit grouping, Hindi text, partial payment, zero balance and expired links.
+
+More, profile and settings
+Use grouped plain rows, a compact owner identity section and labeled navigation. Include all existing routes, customer and vehicle management, profile editing, language and theme, reminders, backup, restore, CSV export, privacy, terms and logout. Display current values and indicate pending operations. Separate dangerous actions from routine settings. Preserve data ownership and the real permission model.
+
+Overlays and uncommon states
+Apply the design to every action sheet, date selection surface, error message, loading state, notification banner, session recovery view, offline notice, update prompt, toast, filter, empty state and confirmation dialog. Avoid untouched legacy screens. The app should feel designed by one team.
+
+07  MOBILE ERGONOMICS, GESTURES AND ZOOM
+
+- Keep the existing AppShell, Page, TopBar, PageContent, BottomNav and StickyActionBar contracts. Maintain one main scrolling container inside a stable 100dvh shell, with fallbacks where needed. Keep the top and bottom bars stable. Never move the entire shell during page transitions.
+- Apply each safe-area inset exactly once. Verify the iPhone 11 notch, home indicator, landscape cutouts and Android navigation bar. No blank strip under the dock, clipped buttons or content behind fixed controls.
+- On details and form routes, show Back and the appropriate pinned action area. Hide unrelated dock controls according to routeLayout. Preserve history, deep links and search parameters. Back first closes the topmost open sheet, then follows normal history and unsaved-change protection.
+- Use a single gesture decision per touch sequence. Lock direction only after a clear drag threshold. A vertical scroll cancels long press and must not open a swipe tray. A drag must not also trigger a click. Clear timers on cancellation and multitouch. Preserve operating-system edge navigation.
+- Keep input content, caret, error messages and primary action reachable above the keyboard. Use the visual viewport carefully and avoid duplicate scroll handlers. Do not force the user back to the top after keyboard dismissal.
+- The owner wants a stable page scale on all phone screens. Suppress accidental pinch in, pinch out, double-tap page zoom and input focus auto-zoom within SafarBook wherever the platform permits. Include the login, public views, in-app documents, sheets, editable controls and installed PWA. Do not add app zoom buttons.
+- Inspect the current viewport, touch-action rules and src/lib/preventPinchZoom.ts. In the earlier build the helper existed without startup registration. Verify the checked-out entry point. Keep one valid viewport with device width, initial scale 1 and safe-area support. Do not rely on a viewport flag alone.
+- Preserve touch-action: manipulation on ordinary controls as required by the project. Evaluate appropriate ancestor pan rules for fixed-scale phone regions. Do not assume manipulation alone blocks pinch. Where needed, scope a cancellable touch or WebKit gesture fallback to unintended page scaling. Register only once, clean up properly and test under StrictMode, portal sheets, background resume and hot reload.
+- Never disable all touch input or all multi-finger interaction globally. Do not disable selection in editable content, native pickers, keyboard shortcuts, screen readers, OS magnification, desktop browser zoom or external PDF controls. Support larger text and 200% reflow. If a browser overrides zoom restrictions, disclose the exact limitation.
+- Prevent horizontal document overflow at its source. Respect intentional horizontal scrolling inside tabs and filters. Test short heights, rotated devices, long localized text and input focus.
+- Restore scroll after async content is ready. Keep filters, drafts and selected calendar dates when returning from details. Avoid unnecessary refetches and forced reloads when resuming an installed app.
+- Optional haptic feedback can accompany deliberate, successful actions where supported. No dependency on vibration and no unsolicited sound.
+
+08  MOBILE FIRST, THEN LARGER SCREENS
+
+Start from the narrowest layout and document each adaptation. Do not shrink a desktop dashboard into a phone. Do not stretch a phone form across a desktop.
+
+- 320–359px. One column, compact metadata, wrapping labels, full-width actions where necessary. Preserve hit areas. Never truncate critical money, route or validation information.
+- 360–430px. Prioritize thumb reach, scannable routes and one primary action. Review 390px and 414 × 896 individually. Test both dark and light.
+- 431–839px. Use available space for more breathing room. Move to two columns for genuinely related views when each column remains readable. Keep mobile navigation below the established rail breakpoint.
+- 840–1199px. Use the existing rail and centered dialogs. Show itinerary with related agenda, form with summary, or list with details where useful. Account for tablet keyboards and split screen.
+- 1200–1920px and beyond. Keep a purposeful sidebar, a bounded content width and aligned columns. Use desktop density for reports. Ensure keyboard shortcuts already present, mouse, hover and focus all work. Retain touch targets on hybrid devices.
+- Landscape and foldables. Check height as well as width. Keep the submit action, modal close and focused inputs reachable. Avoid controls under hinges or cutouts where device information is available.
+- Give desktop and mobile the same features, document accuracy, theme quality and business results. Do not build separate business logic for different devices.
+
+09  IMPLEMENTATION GUARDRAILS
+
+Read the actual project and its AGENTS.md, PROGRESS.md and docs before editing. Compare the installed source with this brief. Keep the current repository, stack, routes and user changes. Follow applicable step and review rules.
+
+Inspect src/App.tsx, src/main.tsx, index.html, vite.config.ts, src/index.css, src/premium.css, src/lib/themeTokens.ts, src/lib/routeLayout.ts, src/lib/motionOnce.ts, src/lib/iconMap.ts, src/lib/preventPinchZoom.ts, src/i18n/translations.ts and shared components. Audit every production route, including the profile and public bill routes that may bypass the standard shell.
+
+- Keep React, TypeScript, Vite, Tailwind, React Router, Supabase, Motion for React, Recharts, Vitest and the existing PWA infrastructure. Reuse the existing local assets and dependencies. Avoid another UI kit, heavy animation framework, new paid service or external tracking.
+- Refactor the presentation where needed. Remove conflicting legacy overrides after replacing them. Use semantic classes, tokens and named variants. Avoid deeply nested selectors, global overrides and position-dependent selectors that break when content changes.
+- Keep the base schema, migrations 002–004, Supabase connection settings, existing authentication provider, media storage, fare and tax math unchanged. The sole database change authorized here is migration 005 and its owner controls described above. Add only the associated client types, RPC calls, cache invalidation and tests. Never run SQL on a live project or change production settings.
+- Preserve real availability checks, multiple vehicles, trip conflicts, date rules, adjustable advances, independent fees, GST, rounding, payment history, partial settlements, refunds, discounts, receipts, invoice snapshots, expense tracking, backup, sync queues and account isolation.
+- Render the existing financial results. Never recompute balances or taxes for a new UI. Keep existing double-submit prevention and idempotency. Never mark pending data as committed to make an animation look faster.
+- Preserve existing business features, localization, sharing and exports. No Tender Management, unrelated integrations, forced deployment, repository replacement or destructive commands.
+- Support English, Hindi and Hinglish in every new label, state and message through the existing translation system. Keep dates in the project format and the Asia/Kolkata timezone. Maintain 12-hour time where used.
+- Use visible focus, keyboard operation, tab order, appropriate labels, one accessible announcement per important state change, and non-gesture alternatives. Target 4.5:1 text contrast for ordinary text and 3:1 for large text and essential controls. Test both themes including pressed, selected, disabled and error states.
+- Avoid expensive filter animations, excessive shadows, large video backgrounds and unnecessary rerenders. Use stable image dimensions, optimized local assets, lazy loading for secondary media and lightweight motion. Preserve offline asset availability and service-worker updates without clearing user data.
+
+10  IMPLEMENTATION AND REVIEW ORDER
+
+First capture the baseline with synthetic data. Record current routes, navigation, data states, gestures and action handlers. Provide a short explanation of what will visibly change. Do not silently proceed with a familiar dashboard pattern.
+
+Phase A. Establish the design system and build the iPhone 11 reference screens in the real application. Show Home, Bookings, the Vehicle & Route step, Review, the successful confirmation and a payment receipt. Include dark mode for Home and confirmation. Demonstrate the New booking sparkle and green tick in motion.
+
+Phase B. Apply the system to the entire owner workflow, including edge cases, errors, saved drafts, offline states and sheet interactions. Check real control behavior with local fixtures.
+
+Phase C. Finish calendar, vehicles, accounts, customers, routes, all documents, settings and public screens. Test phone sizes before adapting tablet and desktop layouts.
+
+Phase D. Verify, compare screenshots, repair regressions, update progress notes and prepare delivery. Follow the project's required review checkpoints. Use real components for previews. A static design sheet cannot substitute for a running implementation.
+
+11  TESTS THAT MUST PASS BEFORE CLAIMING COMPLETION
+
+Use an isolated local test environment with synthetic records. Follow the project's package manager and lockfile. The supplied project was tested with Node 24. Run the relevant existing checks in sequence, including these commands when available.
+
+npm ci
+npm run build
+npm test
+npm run test:ui
+npm run test:workflow
+npm run test:db
+node tests/owner.mjs
+node tests/deployment.mjs
+
+Use only the project's isolated local database fixtures. Never run migrations against a live database. Keep existing test assertions intact. Add focused interaction checks for new behavior. Record any unavailable test tool or failed check honestly.
+
+Visual review
+- Compare old and new Home screenshots at iPhone 11 width. The first visual anchor must be the trip and its time. Reject a revenue-photo banner, identical action grid or old layout with new colors.
+- Verify all 19 production route patterns in the supplied version. Cover /public-bill/:billId, /login, /profile, /, /calendar, /bookings, /bookings/new, /bookings/:id, /bookings/:id/edit, /bookings/:id/settle, /bookings/:id/bill, /bills, /bills/:billId, /more, /accounts, /vehicles, /customers, /routes, /settings. Check the current router for any additional routes. Inspect populated, zero-data, loading, error, offline and long-content states where applicable.
+- Verify 320, 360, 375, 390, 414, 430, 768, 840, 1024, 1280, 1440 and 1920px. Include short landscape, foldable widths, 200% text, long Hindi names, ₹12,34,567.50 and multi-line routes.
+- Test portrait 414 × 896 with 2× pixel density. For a raw full-resolution iPhone 11 reference screenshot target 828 × 1792 pixels. Present actual screen content separately from optional device-frame marketing mockups.
+
+Interaction review
+- Use a real Android phone and iPhone where available. Check browser and installed modes. Verify pinch, double tap, input focus, keyboard close, rapid typing, sheet dragging, single-finger scrolling, swipe actions and safe-area spacing. Desktop emulation is not physical-device proof.
+- Check Chromium, WebKit and Firefox where available. Distinguish engine tests from actual Chrome, Safari, Edge and Firefox runs. Verify mouse and keyboard on desktop.
+- Open a booking from a filtered list, return, rotate the phone and resume from the background. Verify filters, scroll, edits and intended navigation remain correct.
+- Create, edit and recover a draft. Verify each supported trip and pricing mode. Test an unavailable vehicle, an overlapping trip, multiple vehicles, a future journey and a trip returning the next day.
+- In an isolated example with a fixed fare of ₹4,500 and no extra charges, discount or tax, collect ₹500 adjustable advance. Confirm ₹4,000 due. Collect ₹1,000 more and verify ₹3,000 due in history, receipt and pending views. Test non-adjustable fees separately against existing fare tests.
+- Double-tap Confirm booking and Record payment. Verify one transaction, one reference number and one appropriate success indication. Simulate a slow response, rejection and offline queue. Verify no premature green tick and no lost input.
+- Verify the booking tick and sparkles appear once on real confirmation and never on draft, offline queue, error, edit, refetch or theme change. Verify reduced motion presents the complete result immediately and keeps every action usable.
+- Print a long invoice and inspect the actual preview. Check final figures, page breaks, QR, logo and private-field exclusion. Check expired links and failed shares.
+- Inspect rendering performance during rapid navigation. Reject blank intermediate screens, invisible list rows, layout shifts, trapped focus, stuck backdrops, overlapping bars, repeated animations and duplicate event listeners.
+
+12  DELIVERY AFTER IMPLEMENTATION
+
+Provide this full updated master prompt, the working source ZIP and a standalone 005_owner_controls.sql identical to the copy in the ZIP. Include a staging-first setup guide, capability query, owner workflow examples, limitations and a short verification checklist.
+
+Return the complete updated source ZIP with source files, lockfile, assets, tests and updated progress notes. Exclude credentials, local environment files, private customer records, node_modules, dist, live sessions and temporary test output. Preserve the original source.
+
+Provide a short iPhone 11 screen recording of New booking → form navigation → Confirm booking → emerald tick and sparkles → receipt, if recording is available. Also show payment, blocked double-submit and reduced-motion behavior, or clearly explain what could not be captured. Include actual phone screenshots in both themes, one tablet view, one desktop view and a sample A4 print preview.
+
+Report completed, failed and untested items separately in simple Hinglish. Give exact run commands, a concise physical-phone test list and any browser-specific zoom limitations. No deployment or push without explicit authorization.
+
+FINAL QUALITY CHECK
+
+Can the owner see the next departure, recognize how much money is due and begin a new booking within seconds? Does the button respond immediately and then celebrate only a confirmed transaction? Are routes, numbers, typography, icons, interactions and documents polished on every screen? Would the product still look distinctive with the logo and color removed? If any answer is no, revise the design before declaring it finished.

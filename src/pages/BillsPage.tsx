@@ -295,7 +295,7 @@ export function BillsPage() {
     <Page title={t.bill.billsList.title} subtitle={t.bill.billsList.subtitle}>
       {/* Top Summary Totals */}
       {bills.length > 0 ? (
-        <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <section className="journey-kpis grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="rounded-[var(--card-radius)] border border-[var(--accent)]/40 bg-[var(--primary)] p-4 text-[var(--on-primary)] shadow-[var(--shadow-sm)]">
             <p className="text-xs font-semibold uppercase tracking-wide text-[var(--accent)]">
               {t.bill.billsList.totalBilledLabel}
@@ -482,13 +482,13 @@ export function BillsPage() {
                   </button>
                 ) : null}
 
-                <button
+                {bill.status==='draft' && !bill.finalized_at && !bill.first_printed_at && (<button
                   type="button"
                   onClick={() => setDeleteTarget(bill)}
                   className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--danger)]/35 bg-[var(--danger-soft)] px-3.5 text-xs font-semibold text-[var(--danger)]"
                 >
                   {t.common.delete}
-                </button>
+                </button>)}
               </div>
             </article>
           ))}

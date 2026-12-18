@@ -1,3 +1,7 @@
+# Owner controls update
+
+See [PROGRESS.md](PROGRESS.md) for the current feature set and [START-HERE.md](START-HERE.md) for the 005 upgrade. The notes below describe the earlier core release.
+
 # SafarBook 0.2 · Release notes
 
 The existing React application, branding and Supabase backend are retained. Tender management and optional integrations in phases 11 and 12 are outside this release.

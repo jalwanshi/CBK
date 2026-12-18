@@ -1,3 +1,4 @@
+import {mobileText} from '../i18n/translations';
 import { useEffect, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, m, useReducedMotion } from 'motion/react';
@@ -40,7 +41,7 @@ export interface BottomNavProps {
  * Uses pure CSS active states + bottom accent underline for zero-lag native taps.
  */
 export function BottomNav({ activeTab, pendingCount = 0 }: BottomNavProps) {
-  const { t } = usePreferences();
+  const { t,lang } = usePreferences();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const reduceMotion = useReducedMotion();
@@ -50,12 +51,19 @@ export function BottomNav({ activeTab, pendingCount = 0 }: BottomNavProps) {
     setFabOpen(false);
   }, [pathname]);
 
+  useEffect(()=>{
+    if(!fabOpen)return;
+    const close=(e:KeyboardEvent)=>{if(e.key==='Escape'){setFabOpen(false);document.querySelector<HTMLButtonElement>('[data-testid=mobile-fab]')?.focus()}};
+    window.addEventListener('keydown',close);
+    return ()=>window.removeEventListener('keydown',close)
+  },[fabOpen])
   function renderTabLink({ id, to, icon }: NavItemConfig) {
     const active =
       activeTab === id || (id === 'more' && activeTab === 'bills');
 
     return (
       <NavLink
+        data-current={active}
         key={id}
         to={to}
         end={to === '/'}
@@ -105,7 +113,7 @@ export function BottomNav({ activeTab, pendingCount = 0 }: BottomNavProps) {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.14 }}
+              transition={{ duration: reduceMotion?0:0.14 }}
               onClick={() => setFabOpen(false)}
               className="fixed inset-0 z-0 bg-[#061121]/45"
             />
@@ -113,7 +121,7 @@ export function BottomNav({ activeTab, pendingCount = 0 }: BottomNavProps) {
               initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
-              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+              transition={{ duration: reduceMotion?0:0.18, ease: [0.16, 1, 0.3, 1] }}
               className="fixed bottom-[calc(var(--bottomnav-height)+var(--bottomnav-safe-pb)+20px)] left-1/2 z-20 flex w-[min(14.5rem,calc(100vw-2rem))] -translate-x-1/2 flex-col gap-1.5 rounded-2xl border border-[var(--border)] bg-[var(--surface-raised)] p-2 shadow-[var(--shadow-lg)]"
             >
               <button
@@ -155,6 +163,7 @@ export function BottomNav({ activeTab, pendingCount = 0 }: BottomNavProps) {
       </AnimatePresence>
 
       <div className="relative z-10 grid w-full max-w-lg grid-cols-5 items-end gap-1">
+        <span aria-hidden="true" className="dock-rail" style={{transform:'translateX('+({home:0,bookings:100,calendar:300,bills:400,more:400}[activeTab])+'%)'}}/>
         {MOBILE_LEFT_TABS.map(renderTabLink)}
 
         {/* Center Floating Gold '+' Button */}
@@ -167,7 +176,7 @@ export function BottomNav({ activeTab, pendingCount = 0 }: BottomNavProps) {
             aria-label={t.fab.bookingTrigger}
             className="-mt-6 inline-flex h-14 w-14 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--on-accent)] shadow-[var(--shadow-lg)] ring-4 ring-[var(--bg)] transition-transform duration-150 active:scale-[0.94] hover:bg-[var(--accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
           >
-            <Icon name={fabOpen ? 'x' : 'plus'} size={24} />
+            <span className="plus-mark"><Icon name="plus" size={20}/></span><small>{mobileText(lang)('new')}</small>
           </button>
         </div>
 

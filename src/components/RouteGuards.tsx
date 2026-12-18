@@ -9,7 +9,7 @@ import { ErrorState } from './StateView';
 
 export function FullScreenSplash({ label }: { label?: string }) {
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center bg-gradient-to-b from-[#071426] via-[#0B1F3A] to-[#11294B] px-6 text-white">
+    <div className="journey-splash flex min-h-dvh flex-col items-center justify-center bg-gradient-to-b from-[#071426] via-[#0B1F3A] to-[#11294B] px-6 text-white">
       <div className="flex flex-col items-center gap-4 text-center">
         <BrandIcon className="h-16 w-16 rounded-2xl shadow-lg ring-2 ring-[#DDAA45]/40" />
         <p className="font-heading text-xl font-bold tracking-tight text-white">SafarBook</p>

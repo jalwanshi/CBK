@@ -86,3 +86,22 @@ export async function locked<T>(name: string, job: () => Promise<T>): Promise<T>
   last = next.catch(() => {});
   return next;
 }
+
+// Invalidate financial reads only. Preserve unsynced work, profile, snapshots and keys.
+export async function invalidateTripReads(owner=scope) {
+ if (!owner || scope!==owner) return;
+ const db=await database();
+ const prefix=owner+'/read//rest/v1/';
+ await new Promise<void>((resolve,reject)=>{
+  const tx=db.transaction('records','readwrite');
+  const cursor=tx.objectStore('records').openCursor(IDBKeyRange.bound(prefix,prefix+'\uffff'));
+  cursor.onsuccess=()=>{
+   const c=cursor.result;
+   if(!c)return;
+   if(/^(bookings|payments|expenses|booking_vehicles|bills|audit_logs|invoice_adjustments)(\?|$)/.test(String(c.key).slice(prefix.length))) c.delete();
+   c.continue();
+  };
+  tx.oncomplete=()=>resolve();
+  tx.onabort=()=>reject(tx.error);
+ });
+}

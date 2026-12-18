@@ -1,8 +1,10 @@
+import {CancelBookingModal} from '../components/CancelBookingModal';
+import {mobileText} from '../i18n/translations';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BookingStatusBadge } from '../components/BookingStatusBadge';
 import { BottomSheet } from '../components/BottomSheet';
-import { DeleteRecordModal } from '../components/DeleteRecordModal';
+import { OwnerControls } from '../components/OwnerControls';
 import { Icon } from '../components/Icon';
 import { StaggerItem } from '../components/MotionPrimitives';
 import { OfflineSyncBanner } from '../components/OfflineSyncBanner';
@@ -25,11 +27,12 @@ import {
   extractWholeDayDates,
   formatTripDateSpan,
 } from '../lib/dateRangeIst';
-import { formatINR, toISTDateInput } from '../lib/format';
+import { formatINR, formatTimeIST, toISTDateInput } from '../lib/format';
 import { supabase } from '../lib/supabase';
-import type { BillRecord, BookingWithRelations } from '../types/database';
+import type { BookingWithRelations } from '../types/database';
 
 type FilterTab =
+  | 'archived'
   | 'all'
   | 'today'
   | 'confirmed'
@@ -43,6 +46,7 @@ type SortOption = 'newest' | 'oldest' | 'highest_balance';
 
 const FILTER_TABS: FilterTab[] = [
   'all',
+  'archived',
   'today',
   'confirmed',
   'ongoing',
@@ -69,18 +73,17 @@ export function BookingsPage() {
   const { t,lang } = usePreferences(); const [shown,show]=useState(30);
   const { showToast } = useToast();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams,setParams] = useSearchParams();
 
   const initialStatus = searchParams.get('status') as FilterTab | null;
 
   const [bookings, setBookings] = useState<BookingWithRelations[]>([]);
-  const [billsMap, setBillsMap] = useState<Record<string, BillRecord>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<FilterTab>(
     initialStatus && FILTER_TABS.includes(initialStatus) ? initialStatus : 'all',
   );
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(searchParams.get('q')??'');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [vehicleFilter, setVehicleFilter] = useState<string>('all');
@@ -107,17 +110,7 @@ export function BookingsPage() {
     setLoading(true);
     setError(null);
     try {
-      const [bRes, billRes] = await Promise.all([
-        supabase
-          .from('bookings')
-          .select(BOOKING_LIST_SELECT)
-          .order('start_at', { ascending: false }),
-        supabase
-          .from('bills')
-          .select('id, booking_id, bill_number, status')
-          .eq('invoice_kind','final').in('status', ['draft', 'finalized','adjusted']),
-      ]);
-
+      const bRes = await supabase.from('bookings').select(BOOKING_LIST_SELECT).order('start_at',{ascending:false});
       if (bRes.error) {
         setError(bRes.error.message);
       } else {
@@ -126,13 +119,6 @@ export function BookingsPage() {
         if (rows.length > 0) {
           setSelectedId((prev) => prev ?? rows[0].id);
         }
-        const map: Record<string, BillRecord> = {};
-        for (const bill of (billRes.data ?? []) as BillRecord[]) {
-          if (!map[bill.booking_id] || bill.status === 'finalized') {
-            map[bill.booking_id] = bill;
-          }
-        }
-        setBillsMap(map);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -165,7 +151,7 @@ export function BookingsPage() {
 
   const counts = useMemo(() => {
     const map: Record<FilterTab, number> = {
-      all: bookings.length,
+      all: 0, archived:0,
       today: 0,
       confirmed: 0,
       ongoing: 0,
@@ -175,6 +161,8 @@ export function BookingsPage() {
       cancelled: 0,
     };
     for (const b of bookings) {
+      if(b.archived_at){map.archived++;continue}
+      map.all++;
       const bStatus = resolveIndependentBookingStatus(b);
       const jStatus = resolveIndependentJourneyStatus(b);
       if (bStatus === 'draft') {
@@ -195,6 +183,7 @@ export function BookingsPage() {
   const filteredBookings = useMemo(() => {
     const q = search.trim().toLowerCase();
     const list = bookings.filter((b) => {
+      if(Boolean(b.archived_at)!==(statusFilter==='archived'))return false;
       const bStatus = resolveIndependentBookingStatus(b);
       const jStatus = resolveIndependentJourneyStatus(b);
 
@@ -273,6 +262,7 @@ export function BookingsPage() {
     (sortBy !== 'newest' ? 1 : 0);
 
   function getTabLabel(tab: FilterTab): string {
+    if(tab==='archived')return mobileText(lang)('archived');
     if (tab === 'all') return t.bookings.allStatuses;
     if (tab === 'today') return t.bookingV3.statuses.operational.today_journey;
     if (tab === 'draft') return t.bookingV3.statuses.booking.draft;
@@ -280,19 +270,8 @@ export function BookingsPage() {
     return t.customers.statuses[tab];
   }
 
-  async function handlePermanentDelete() {
-    if (!supabase || !deleteTarget) return;
-    const { error: delErr } = await supabase
-      .from('bookings')
-      .delete()
-      .eq('id', deleteTarget.id);
-    if (delErr) {
-      throw new Error(delErr.message);
-    }
-    setBookings((prev) => prev.filter((b) => b.id !== deleteTarget.id));
-    showToast({ message: t.bookings.deleteModal.confirmDeleteButton, tone: 'info' });
-  }
-
+  const [cancelTarget,setCancelTarget]=useState<BookingWithRelations|null>(null);
+  const s=mobileText(lang);
   const topActions = (
     <div className="flex items-center gap-1.5">
       <Link
@@ -317,7 +296,7 @@ export function BookingsPage() {
   return (
     <Page
       title={t.pages.bookings.title}
-      subtitle={t.pages.bookings.subtitle}
+      className="journey-reservations"
       actions={topActions}
     >
       <OfflineSyncBanner onSynced={() => void loadBookings()} />
@@ -334,14 +313,15 @@ export function BookingsPage() {
               <input
                 type="search"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder={t.bookings.searchPlaceholder}
+                onChange={(e) => {setSearch(e.target.value);setParams(prev=>{if(e.target.value)prev.set("q",e.target.value);else prev.delete("q");return prev},{replace:true})}}
+                aria-label={t.bookings.searchPlaceholder}
+                placeholder={t.bookings.searchShort}
                 className="min-h-[46px] w-full rounded-full border border-[var(--border)] bg-[var(--surface)] pr-14 pl-10 text-base text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
               />
               {search ? (
                 <button
                   type="button"
-                  onClick={() => setSearch('')}
+                  onClick={() => {setSearch('');setParams(prev=>{prev.delete('q');return prev},{replace:true})}}
                   aria-label={t.common.clear}
                   className="absolute top-1/2 right-1 inline-flex min-h-[44px] min-w-[44px] -translate-y-1/2 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--surface-sunken)]"
                 >
@@ -352,7 +332,7 @@ export function BookingsPage() {
 
             <button
               type="button"
-              onClick={() => setFilterSheetOpen(true)}
+              aria-label={t.common.filter} onClick={() => setFilterSheetOpen(true)}
               className={`inline-flex min-h-[46px] shrink-0 items-center gap-2 rounded-full border px-3.5 text-sm font-semibold transition active:scale-[0.97] ${
                 activeFiltersCount > 0
                   ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text)]'
@@ -369,14 +349,14 @@ export function BookingsPage() {
             </button>
           </div>
 
-          <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="journey-tabs flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {FILTER_TABS.map((key) => {
               const active = statusFilter === key;
               return (
                 <button
                   key={key}
                   type="button"
-                  onClick={() => setStatusFilter(key)}
+                  aria-pressed={active} onClick={() => {show(30);setStatusFilter(key);setParams(prev=>{prev.set('status',key);return prev},{replace:true})}}
                   className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition active:scale-[0.97] ${
                     active
                       ? 'border-[var(--accent)] bg-[var(--accent)] font-bold text-[var(--on-accent)] shadow-xs'
@@ -392,6 +372,7 @@ export function BookingsPage() {
         </div>
       ) : null}
 
+      {counts.archived>0&&statusFilter==='pending'&&<button className="archive-link" onClick={()=>{setStatusFilter('archived');setParams({status:'archived'},{replace:true})}}>{s('dueHint')} · {s('archived')} ({counts.archived})</button>}
       {loading ? (
         <LoadingState variant="bookings" />
       ) : error ? (
@@ -415,7 +396,7 @@ export function BookingsPage() {
             setVehicleFilter('all');
             setFromDate('');
             setToDate('');
-            setSearch('');
+            setSearch('');setParams({},{replace:true});
             setSortBy('newest');
           }}
         />
@@ -451,14 +432,15 @@ export function BookingsPage() {
                           onClick={() => setDeleteTarget(booking)}
                           className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[var(--danger)] px-3.5 text-xs font-bold text-[var(--on-danger)]"
                         >
-                          <Icon name="trash" size={16} />
-                          <span>{t.common.delete}</span>
+                          <Icon name="layers" size={16} />
+                          <span>{s('manage')}</span>
                         </button>
                       </div>
                     ) : null}
 
-                    <article
+                    <article data-trip
                       onTouchStart={(e) => {
+                        if(e.touches.length!==1){window.clearTimeout(longPressRef.current??undefined);touchStartRef.current=null;return}
                         touchStartRef.current = {
                           x: e.touches[0].clientX,
                           y: e.touches[0].clientY,
@@ -480,6 +462,7 @@ export function BookingsPage() {
                           touchStartRef.current = null;
                         }
                       }}
+                      onTouchCancel={()=>{touchStartRef.current=null;window.clearTimeout(longPressRef.current??undefined)}}
                       onTouchEnd={() => {
                         if (longPressRef.current) {
                           window.clearTimeout(longPressRef.current);
@@ -517,7 +500,8 @@ export function BookingsPage() {
                           bStat!=='draft' && booking.status !== 'cancelled' && balance > 0;
 
                         return (
-                          <div className="space-y-1.5">
+                          <div className="trip-inner">
+                            <div className="agenda-date"><Icon name="clock" size={16}/>{formatTimeIST(booking.start_at)} <span>{formatTripDateSpan(booking.start_at,booking.end_at)}</span></div>
                             {/* Header: Initials Avatar + Customer/Booking/Vehicle + Status + More */}
                             <div className="flex items-center gap-2.5">
                               <Link
@@ -602,7 +586,7 @@ export function BookingsPage() {
                             {/* Compact Single-Row Route + Date Strip */}
                             <Link
                               to={`/bookings/${booking.id}`}
-                              className="flex items-center justify-between gap-2 rounded-xl bg-[var(--surface-sunken)] px-2.5 py-1.5 text-xs"
+                              className="trip-route"
                             >
                               <span className="flex min-w-0 flex-1 items-center gap-1 font-bold text-[var(--text)]">
                                 <Icon
@@ -610,18 +594,12 @@ export function BookingsPage() {
                                   size={16}
                                   className="shrink-0 scale-90 text-[var(--info)]"
                                 />
-                                <span className="truncate">{routeText || '—'}</span>
-                              </span>
-                              <span className="flex shrink-0 items-center gap-1 text-[10.5px] font-semibold text-[var(--text-muted)] tabular-nums">
-                                <Icon name="calendar" size={16} className="shrink-0 scale-90" />
-                                <span>
-                                  {formatTripDateSpan(booking.start_at, booking.end_at)}
-                                </span>
+                                <span>{routeText || '—'}</span>
                               </span>
                             </Link>
 
                             {/* 3 Independent Status Pills */}
-                            <div className="grid grid-cols-3 gap-1.5 text-[11px] font-bold">
+                            <div className="trip-status grid grid-cols-3 gap-1.5 text-[11px] font-bold">
                               <span
                                 className={`flex min-w-0 items-center justify-center gap-1 rounded-full px-1.5 py-1 ${
                                   bStat === 'confirmed'
@@ -703,7 +681,7 @@ export function BookingsPage() {
                             {/* Compact 3-Column Financial Strip */}
                             <Link
                               to={`/bookings/${booking.id}`}
-                              className="grid grid-cols-3 divide-x divide-[var(--border)]/65 rounded-xl bg-[var(--surface-sunken)] px-1.5 py-1.5 tabular-nums"
+                              className="trip-amounts grid grid-cols-3 divide-x divide-[var(--border)]/65 rounded-xl bg-[var(--surface-sunken)] px-1.5 py-1.5 tabular-nums"
                             >
                               <div className="flex min-w-0 items-center justify-center gap-1.5 px-1">
                                 <Icon
@@ -1111,8 +1089,8 @@ export function BookingsPage() {
               }}
               className="flex min-h-[48px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold text-[var(--danger)] hover:bg-[var(--danger-soft)]"
             >
-              <Icon name="trash" size={18} />
-              <span>{t.bookings.deleteModal.deleteBookingButton}</span>
+              <Icon name="layers" size={18} />
+              <span>{mobileText(lang)('manage')}</span>
             </button>
           </div>
         ) : null}
@@ -1129,16 +1107,15 @@ export function BookingsPage() {
         }}
       />
 
-      <DeleteRecordModal
-        open={Boolean(deleteTarget)}
-        finalizedBillNumber={
-          deleteTarget && billsMap[deleteTarget.id]?.status === 'finalized'
-            ? billsMap[deleteTarget.id].bill_number
-            : null
-        }
-        onClose={() => setDeleteTarget(null)}
-        onConfirmDelete={handlePermanentDelete}
-      />
+      <OwnerControls booking={deleteTarget} onClose={()=>setDeleteTarget(null)}
+        onCancelInstead={()=>{setCancelTarget(deleteTarget);setDeleteTarget(null)}}
+        onChange={op=>{
+          setDeleteTarget(null);setSwipedId(null);
+          showToast({message:s(op==='delete'?'removed':'changed')});
+          void loadBookings()
+        }}/>
+      <CancelBookingModal booking={cancelTarget} onClose={()=>setCancelTarget(null)}
+        onCancelled={()=>{setCancelTarget(null);void loadBookings()}}/>
 
       <RecordPaymentModal
         open={Boolean(payModalTarget)}

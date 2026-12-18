@@ -150,7 +150,7 @@ export function BillDocument({
 
   return (
     <article
-      id="bill-sheet"
+      data-paper="invoice" id="bill-sheet"
       className="mx-auto w-full max-w-[210mm] overflow-hidden break-words rounded-2xl border border-slate-300 bg-white text-[#0B1F3A] shadow-md print:max-w-none print:rounded-none print:border-0 print:shadow-none"
     >
       {/* Top Executive Accent Strip */}
@@ -520,7 +520,7 @@ export function BillDocument({
             {adjustablePaid > 0 ? (
               <div className="flex justify-between text-slate-700">
                 <span>
-                  {t.bill.advanceSectionLabel} ({t.settlement.advanceDeductedLabel})
+                  {t.bill.farePaidLabel}
                 </span>
                 <span>{formatINR(adjustablePaid)}</span>
               </div>

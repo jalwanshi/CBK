@@ -197,6 +197,7 @@ insert into bookings(vehicle_id,customer_id,start_at,end_at,pickup,fare_type,fix
   assert.equal(snap.bookings.length, 2);
   await one('select restore_owner_v4($1)', [JSON.stringify(snap)]);
   assert.equal((await one('select count(*) n from bookings')).n, 2);
+  step='owner controls'; await (await import('./controls.mjs')).controls(db,one,first,old,ids);
   console.log('Database checks passed');
 } catch (e) {
   console.error(step, e.message, e.detail, e.where, e.position, e.hint);

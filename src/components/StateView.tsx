@@ -36,9 +36,7 @@ export function EmptyState({
         </span>
       ) : null}
       <h2 className="text-heading font-bold text-[var(--text)]">{title}</h2>
-      <p className="text-caption mx-auto mt-2 max-w-md text-[var(--text-muted)]">
-        {description}
-      </p>
+      <p className="text-caption mx-auto mt-2 max-w-md text-[var(--text-muted)]">{description}</p>
       {actionLabel && actionTo ? (
         <Link
           to={actionTo}
@@ -68,7 +66,8 @@ export function SkeletonCard({
 }) {
   return (
     <div
-      className={`space-y-3 rounded-[var(--card-radius)] border border-[var(--border)] bg-[var(--surface)] p-[var(--card-padding)] ${className}`}
+      aria-hidden="true"
+      className={`sb-placeholder space-y-3 rounded-[var(--card-radius)] border border-[var(--border)] bg-[var(--surface)] p-[var(--card-padding)] ${className}`}
       style={{ boxShadow: 'var(--shadow-sm)' }}
     >
       <div className="flex items-center justify-between gap-3">
@@ -78,8 +77,9 @@ export function SkeletonCard({
       {Array.from({ length: Math.max(1, lines - 1) }).map((_, i) => (
         <div
           key={i}
-          className={`h-3.5 animate-pulse rounded-md bg-[var(--surface-sunken)] ${i === 0 ? 'w-3/4' : 'w-1/2'
-            }`}
+          className={`h-3.5 animate-pulse rounded-md bg-[var(--surface-sunken)] ${
+            i === 0 ? 'w-3/4' : 'w-1/2'
+          }`}
         />
       ))}
     </div>
@@ -122,6 +122,7 @@ export function LoadingState({
     <div
       role="status"
       aria-label={label ?? t.states.loading}
+      data-variant={variant}
       data-testid="loading-skeleton"
       className="space-y-4"
     >
@@ -190,24 +191,53 @@ export function LoadingState({
           <SkeletonList count={3} />
         </div>
       ) : variant === 'calendar' ? (
-        <div className="space-y-4">
-          <div className="h-11 w-full animate-pulse rounded-[var(--card-radius)] border border-[var(--border)] bg-[var(--surface)]" />
-          <div className="grid grid-cols-1 gap-4 min-[600px]:grid-cols-[minmax(275px,1.25fr)_minmax(220px,1fr)] md:gap-5">
-            <div className="h-[400px] animate-pulse rounded-[var(--card-radius)] border border-[var(--border)] bg-[var(--surface)]" />
-            <div className="h-[360px] animate-pulse rounded-[var(--card-radius)] border border-[var(--border)] bg-[var(--surface)]" />
+        <div className="space-y-3" aria-hidden="true">
+          <div className="sb-placeholder ghost-panel grid h-[76px] grid-cols-3 items-center gap-4">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="ghost-block h-9" />
+            ))}
+          </div>
+          <div className="flex gap-2">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="ghost-panel sb-placeholder h-11 w-24" />
+            ))}
+          </div>
+          <div className="ghost-panel sb-placeholder h-14" />
+          <div className="grid gap-4 min-[600px]:grid-cols-[minmax(275px,1.35fr)_minmax(225px,1fr)] md:gap-5">
+            <div className="ghost-panel sb-placeholder">
+              <div className="mb-5 flex items-center justify-between">
+                <div className="ghost-block size-11" />
+                <div className="ghost-block h-5 w-2/5" />
+                <div className="ghost-block size-11" />
+              </div>
+              <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
+                {Array.from({ length: 42 }, (_, i) => (
+                  <div
+                    key={i}
+                    className={
+                      i < 7
+                        ? 'ghost-block mx-1 h-3'
+                        : 'ghost-block h-12 sm:h-[76px] min-[960px]:h-[88px]'
+                    }
+                  />
+                ))}
+              </div>
+              <div className="ghost-block mx-auto mt-5 h-3 w-4/5" />
+            </div>
+            <SkeletonCard lines={5} className="self-start" />
           </div>
         </div>
       ) : variant === 'vehicles' ? (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2" aria-hidden="true">
           {[0, 1].map((i) => (
-            <div
-              key={i}
-              className="overflow-hidden rounded-[var(--card-radius)] border border-[var(--border)] bg-[var(--surface)]"
-            >
-              <div className="h-44 w-full animate-pulse bg-[var(--surface-sunken)]" />
-              <div className="space-y-3 p-4">
-                <div className="h-4 w-1/2 animate-pulse rounded bg-[var(--surface-sunken)]" />
-                <div className="h-16 w-full animate-pulse rounded-xl bg-[var(--surface-sunken)]" />
+            <div key={i} className="ghost-panel sb-placeholder">
+              <div className="ghost-block -mx-4 -mt-4 h-44" />
+              <div className="ghost-block mt-4 h-5 w-1/2" />
+              <div className="ghost-block mt-1 h-4 w-1/3" />
+              <div className="ghost-block mt-3 h-[60px]" />
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                <div className="ghost-block h-11" />
+                <div className="ghost-block h-11" />
               </div>
             </div>
           ))}
@@ -244,13 +274,7 @@ export function LoadingState({
   );
 }
 
-export function ErrorState({
-  message,
-  onRetry,
-}: {
-  message?: string;
-  onRetry?: () => void;
-}) {
+export function ErrorState({ message, onRetry }: { message?: string; onRetry?: () => void }) {
   const { t } = usePreferences();
   return (
     <div
@@ -260,12 +284,8 @@ export function ErrorState({
       <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--danger)] text-[var(--on-danger)]">
         <Icon name="alert" size={20} />
       </div>
-      <h2 className="text-base font-bold text-[var(--danger)]">
-        {t.states.errorTitle}
-      </h2>
-      {message ? (
-        <p className="mt-1 text-sm text-[var(--text)] opacity-90">{message}</p>
-      ) : null}
+      <h2 className="text-base font-bold text-[var(--danger)]">{t.states.errorTitle}</h2>
+      {message ? <p className="mt-1 text-sm text-[var(--text)] opacity-90">{message}</p> : null}
       {onRetry ? (
         <button
           type="button"

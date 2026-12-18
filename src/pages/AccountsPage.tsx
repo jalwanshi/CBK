@@ -451,11 +451,12 @@ export function AccountsPage() {
     >
       {/* Period Type Switcher */}
       <div className="space-y-3 print:hidden">
-        <div className="flex gap-2 overflow-x-auto pb-1">
+        <div className="report-periods flex gap-2 overflow-x-auto pb-1">
           {periodTabs.map((pt) => (
             <button
               key={pt.key}
               type="button"
+              aria-pressed={period === pt.key}
               onClick={() => setPeriod(pt.key)}
               className={`min-h-[44px] shrink-0 rounded-full border px-4 text-xs font-bold transition ${
                 period === pt.key
@@ -545,7 +546,7 @@ export function AccountsPage() {
       ) : (
         <div className="space-y-6">
           {/* Separated Financial Totals */}
-          <section className="grid grid-cols-2 gap-3 tabular-nums sm:grid-cols-3 lg:grid-cols-5">
+          <section className="journey-kpis grid grid-cols-2 gap-3 tabular-nums sm:grid-cols-3 lg:grid-cols-5">
             <div className="rounded-[var(--card-radius)] border border-[var(--border)] bg-[var(--surface)] p-[var(--card-padding)]">
               <p className="text-xs text-[var(--text-muted)]">
                 {t.bookingV3.reports.earnedRevenue}
@@ -618,7 +619,7 @@ export function AccountsPage() {
                 {formatINR(report.journeyExpenses)}
               </p>
             </div>
-            <div className="rounded-[var(--card-radius)] border border-[var(--accent)]/50 bg-[var(--primary)] p-[var(--card-padding)] text-[var(--on-primary)] shadow-[var(--shadow-sm)]">
+            <div className="rounded-[var(--card-radius)] border border-[var(--accent)]/50 bg-[var(--panel)] p-[var(--card-padding)] text-[var(--panel-fg)] shadow-[var(--shadow-sm)]">
               <p className="text-xs text-[var(--accent)]">{t.accounts.netProfitLabel}</p>
               <p
                 className={`mt-1 text-lg font-extrabold ${

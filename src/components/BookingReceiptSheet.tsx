@@ -55,7 +55,7 @@ export function BookingReceiptSheet({
 
   return (
     <article
-      id="bill-sheet"
+      data-paper="confirmation" id="bill-sheet"
       className="mx-auto w-full max-w-[160mm] overflow-hidden break-words rounded-2xl border border-slate-300 bg-white text-[#0B1F3A] shadow-md print:max-w-none print:rounded-none print:border-0 print:shadow-none"
     >
       <div className="h-2 w-full bg-gradient-to-r from-[#0B1F3A] via-[#D4A24C] to-[#0B1F3A] print:bg-[#0B1F3A]" />

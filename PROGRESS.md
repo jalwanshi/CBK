@@ -1,3 +1,52 @@
+# SafarBook · Owner controls and mobile UI · 18 December 2026
+
+Start with START-HERE.md. Core V4 is unchanged. Owner actions use the separate 005 migration. This is a source handoff. The live database, Git repository and deployment have not been modified.
+
+## Navy and gold theme restoration
+
+Restored the original shared palette, sign-in artwork, browser theme and installed-app colors from SafarBook-UI-Update.zip. The latest booking layout, motion, money logic, owner controls and migration 005 stay in place. See docs/SafarBook-Navy-Gold-Prompt.txt for the matching design brief. No additional SQL is needed for this visual update. If 005 is already installed, skip the database upgrade.
+
+Check both appearance modes in Settings. Switch between Light, Dark and System, open New Booking and confirm the gold button stays legible. Use a sample booking on staging to check the green tick. Refresh a previously installed PWA online and relaunch it after the service worker updates. Keep unsynced data intact.
+
+## Current implementation
+
+- A route-first dashboard, vehicle thumbnail and registration, payment overview, booking agenda, archive tab, compact six-step form and a gold create button. The form locks while saving and shows a green check and sparkles on a newly confirmed online booking. Draft, offline and edited records use separate states.
+- Restored light and navy theme tokens, original day and night Ayodhya sign-in artwork, transitions, reduced motion, scoped mobile pinch handling, localized owner actions and safe-area spacing. Account, calendar, document and settings screens retain their existing business workflows and some prior layouts. This is not a claim that every visual detail in the master prompt has been implemented.
+- Cancel uses the existing settlement flow. Archive preserves commitments and money. Permanent delete uses an online owner check, itemized review, reason, acknowledgement, typed reference and a short-lived single-use ticket. Protected invoices and corrections block the whole deletion. Private markers block replay by ID and submission key in the same database.
+- Public bill rendering treats missing or malformed payloads as unavailable. The fare payment label now includes payments received after the advance. Fare, tax, reporting functions, package lock and previous migrations are unchanged.
+
+## Local verification
+
+Node 24, synthetic records, no production credentials. Browser workflows use intercepted responses. SQL tests run independently in PGlite with simulated auth claims. Run the browser checks sequentially with Playwright Chromium installed.
+
+```sh
+npm ci
+npm run build
+npm test
+npm run test:db
+node tests/deployment.mjs
+npx playwright install chromium
+npm run test:ui
+npm run test:workflow
+node tests/owner.mjs
+```
+
+- Production build, PWA generation, deep links, 99 unit tests and 76 Chromium shell/layout tests passed. Browser route smoke checks used all 19 current route patterns, with sample data or empty states. They do not cover every action on every route.
+- Local database checks included repeated migration, direct delete rejection, archived reservation conflicts, restore, cancellation with ₹200 retained and ₹300 due, stale review, rollback on injected failure, replay, owner isolation, document and adjustment protection. Removing a test trip reduced receipts by ₹500 and expenses by ₹320.
+- Owner UI checks covered list actions, archive and restore, an issued bill, stale login prompt, the two confirmations and list refresh. Six-step booking and confirmation were exercised in Chromium, WebKit and Firefox. At 414 × 896, a ₹4,500 sample with ₹500 received showed ₹4,000 pending. A second submit was blocked while saving. The same flow with reduced motion displayed the completed check without a particle animation. A separate sample A4 bill with another ₹1,000 received showed ₹3,000 due.
+- Hindi and Hinglish smoke checks at 320px covered home, vehicles, calendar and bookings. The visual evidence bundle contains browser renders. They are not physical iPhone captures.
+
+## Before using real data
+
+1. Test 005 on a backed-up staging copy. Verify owner sign-in, migration capability and actual Supabase access rules. Try cancellation, archive and restore. Test deletion only on disposable records. Check the ledger, public links and backup behavior after refresh.
+2. Test on real iPhone Safari, installed PWA and Android. Check a focused input, keyboard, safe areas, orientation, back navigation, scroll, pinch, reduced motion, offline submission and reconnect on multiple devices. OS accessibility and browser zoom overrides can still work.
+3. Hosted OAuth, live payments or transfers, true simultaneous devices, hardware printing, long multipage invoices, performance under production load and full accessibility review remain open. No real customer message was sent.
+
+---
+
+## Earlier V4 release history
+
+
 # SafarBook 0.2.0 · 17 December 2026
 
 Read START-HERE.md for the upgrade order, test transactions and expected results. RELEASE.md covers the features, reporting conventions and limits. The original project brief is retained in docs/SPEC.md.

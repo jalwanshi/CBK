@@ -82,7 +82,7 @@ export function PageContent({
       className="page-scroll-container min-h-0 flex-1 print:overflow-visible"
     >
       <div
-        key={pathname} className={`sb-page mx-auto flex min-h-full w-full max-w-[var(--content-max-width)] min-w-0 flex-col px-[var(--page-px)] pt-[var(--space-4)] ${bottomPaddingClass} print:max-w-none print:p-0`}
+        data-travel={navType==='POP'?'back':pathname.split('/').length>2?'push':'tab'} data-screen={pathname.split('/')[1] || 'home'} key={pathname} className={`sb-page mx-auto flex min-h-full w-full max-w-[var(--content-max-width)] min-w-0 flex-col px-[var(--page-px)] pt-[var(--space-4)] ${bottomPaddingClass} print:max-w-none print:p-0`}
       >
         {children}
       </div>

@@ -66,7 +66,7 @@ export function PaymentReceiptModal({
       size="md"
     >
       <div className="space-y-4">
-        <div className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-sunken)] p-4 text-sm">
+        <div data-payment-paper className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-sunken)] p-4 text-sm">
           <div className="flex items-start justify-between gap-2 border-b border-[var(--border)] pb-3">
             <div>
               <p className="text-xs font-bold text-[var(--accent)] uppercase">
@@ -81,6 +81,10 @@ export function PaymentReceiptModal({
             </span>
           </div>
 
+          <div className="receipt-paid" data-refund={isNegative}>
+            <Icon name={isNegative?'undo':'checkCircle'} size={24}/>
+            <div>{t.bookingV3.detailLabels.receiptAmount}<strong>{formatINR(Math.abs(Number(payment.amount)))}</strong></div>
+          </div>
           <dl className="grid grid-cols-2 gap-2.5 text-xs">
             <div>
               <dt className="text-[var(--text-muted)]">{t.bookingV3.fields.bookingId}</dt>
@@ -129,18 +133,6 @@ export function PaymentReceiptModal({
               <dd className="font-semibold text-[var(--text)]">
                 {t.bookings.paymentModes[payment.mode]}
                 {payment.reference ? ` · ${payment.reference}` : ''}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-[var(--text-muted)]">
-                {t.bookingV3.detailLabels.receiptAmount}
-              </dt>
-              <dd
-                className={`text-base font-extrabold tabular-nums ${
-                  isNegative ? 'text-[var(--danger)]' : 'text-[var(--success)]'
-                }`}
-              >
-                {formatINR(Math.abs(Number(payment.amount)))}
               </dd>
             </div>
           </dl>

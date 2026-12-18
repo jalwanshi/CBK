@@ -1158,13 +1158,13 @@ export function BillPage() {
             </p>
           </div>
 
-          <button
+          {bill.status==='draft' && !bill.finalized_at && !bill.first_printed_at && (<button
             type="button"
             onClick={() => setDeleteModalOpen(true)}
             className="inline-flex min-h-[44px] items-center rounded-xl border border-[var(--danger)]/35 bg-[var(--danger-soft)] px-3.5 text-xs font-semibold text-[var(--danger)]"
           >
             {t.bill.deleteBillButton}
-          </button>
+          </button>)}
         </div>
 
         {adjustments.length > 0 ? (

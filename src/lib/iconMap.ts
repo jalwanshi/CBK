@@ -1,4 +1,5 @@
 import {
+  Archive, ArchiveRestore,
   AlertCircle,
   ArrowLeft,
   ArrowRight,
@@ -67,6 +68,7 @@ import {
 } from 'lucide-react';
 
 export const ICON_MAP = {
+  archive: Archive, restore: ArchiveRestore,
   home: Home,
   calendar: CalendarDays,
   bookings: ClipboardList,

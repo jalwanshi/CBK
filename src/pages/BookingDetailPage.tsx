@@ -1,9 +1,11 @@
+import {mobileText} from '../i18n/translations';
+import { BookingVehiclePhoto } from '../components/VehiclePhoto';
 import {tripAction} from '../lib/offlineSync';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { BookingConfirmationModal, type ConfirmedBookingSummaryData } from '../components/BookingConfirmationModal';
 import { CancelBookingModal } from '../components/CancelBookingModal';
-import { DeleteRecordModal } from '../components/DeleteRecordModal';
+import { OwnerControls } from '../components/OwnerControls';
 import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
 import { OfflineSyncBanner } from '../components/OfflineSyncBanner';
@@ -94,7 +96,7 @@ export function BookingDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { user, profile } = useAuth();
-  const { t } = usePreferences();
+  const { t,lang } = usePreferences();
   const { showToast } = useToast();
 
   const [booking, setBooking] = useState<BookingWithRelations | null>(null);
@@ -502,18 +504,6 @@ export function BookingDetailPage() {
     }
   }
 
-  async function handlePermanentDelete() {
-    if (!supabase || !booking) return;
-    const { error: delErr } = await supabase
-      .from('bookings')
-      .delete()
-      .eq('id', booking.id);
-    if (delErr) {
-      throw new Error(delErr.message);
-    }
-    navigate('/bookings');
-  }
-
   if (loading) {
     return (
       <Page title={t.nav.bookings} backTo="/bookings">
@@ -736,6 +726,7 @@ export function BookingDetailPage() {
           </div>
         ) : null}
 
+        <button className="archive-link" onClick={()=>setDeleteModalOpen(true)}><Icon name={booking.archived_at?"archive":"layers"} size={18}/>{booking.archived_at?mobileText(lang)('archived')+' · ':''}{mobileText(lang)('manage')}<Icon name="chevronRight" size={16}/></button>
         {/* SECTION 1: Booking Header, Vehicle Card & Independent Statuses */}
         <section className={cardClass}>
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -758,11 +749,7 @@ export function BookingDetailPage() {
           {/* Primary Vehicle Hero Card */}
           <div className="flex items-center gap-3 rounded-2xl border border-[var(--accent)]/45 bg-[var(--surface-sunken)]/90 p-3">
             <div className="flex h-14 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[var(--surface)]/90 p-1">
-              <img
-                src="/brand/generated/hero-suv.webp"
-                alt={booking.vehicle?.name || 'Vehicle'}
-                className="h-full w-full object-contain"
-              />
+              <BookingVehiclePhoto vehicle={booking.vehicle} />
             </div>
             <div className="min-w-0 flex-1">
               <p className="truncate font-heading text-sm font-extrabold text-[var(--text)]">
@@ -1605,8 +1592,8 @@ export function BookingDetailPage() {
               onClick={() => setDeleteModalOpen(true)}
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--danger)]/35 px-3.5 text-xs font-bold text-[var(--danger)]"
             >
-              <Icon name="trash" size={16} />
-              <span>{t.bookings.deleteModal.deleteBookingButton}</span>
+              <Icon name="layers" size={16} />
+              <span>{mobileText(lang)('manage')}</span>
             </button>
           </div>
         </section>
@@ -1846,12 +1833,15 @@ export function BookingDetailPage() {
         </form>
       </Modal>
 
-      <DeleteRecordModal
-        open={deleteModalOpen}
-        finalizedBillNumber={activeFinalBill?.bill_number ?? null}
-        onClose={() => setDeleteModalOpen(false)}
-        onConfirmDelete={handlePermanentDelete}
-      />
+      <OwnerControls booking={deleteModalOpen?booking:null}
+       onClose={()=>setDeleteModalOpen(false)}
+       onCancelInstead={()=>{setDeleteModalOpen(false);setCancelModalOpen(true)}}
+       onChange={op=>{
+         setDeleteModalOpen(false);
+         showToast({message:mobileText(lang)(op==='delete'?'removed':'changed')});
+         if(op==='delete') navigate('/bookings',{replace:true});
+         else void loadBooking()
+       }}/>
     </Page>
   );
 }

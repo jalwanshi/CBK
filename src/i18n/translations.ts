@@ -211,6 +211,7 @@ export interface TranslationBundle {
     namePlaceholder: string;
     regLabel: string;
     regPlaceholder: string;
+    sampleImage: string;
     photoLabel: string;
     photoHint: string;
     fuelTypeLabel: string;
@@ -302,6 +303,7 @@ export interface TranslationBundle {
     emptyDescription: string;
     noFilterTitle: string;
     noFilterDescription: string;
+    searchShort: string;
     searchPlaceholder: string;
     allStatuses: string;
     startAtLabel: string;
@@ -621,7 +623,7 @@ export interface TranslationBundle {
     totalInWordsLabel: string;
     bookingDateLabel: string;
     fuelLabel: string;
-    advanceSectionLabel: string;
+    farePaidLabel: string;
     nonDeductedAdvanceNote: string;
     fullyPaidBadge: string;
     partlyPaidBadge: string;
@@ -1294,6 +1296,7 @@ export const translations: Record<Language, TranslationBundle> = {
       namePlaceholder: 'e.g. Ertiga',
       regLabel: 'Registration Number',
       regPlaceholder: 'e.g. UP45AB1234',
+      sampleImage: 'Sample image',
       photoLabel: 'Vehicle Photo (optional)',
       photoHint: 'Compressed under 300 KB automatically.',
       fuelTypeLabel: 'Fuel Type',
@@ -1401,6 +1404,7 @@ export const translations: Record<Language, TranslationBundle> = {
         'Create your first booking with automatic free-vehicle checks and live fare calculations.',
       noFilterTitle: 'No matching bookings',
       noFilterDescription: 'Try clearing your search or switching the status filter.',
+      searchShort: 'Search bookings',
       searchPlaceholder: 'Search customer, vehicle, pickup or drop...',
       allStatuses: 'All',
       startAtLabel: 'Trip Start (IST)',
@@ -1763,7 +1767,7 @@ export const translations: Record<Language, TranslationBundle> = {
       totalInWordsLabel: 'Total in Words',
       bookingDateLabel: 'Booking Date',
       fuelLabel: 'Fuel',
-      advanceSectionLabel: 'Advance',
+      farePaidLabel: 'Fare payments',
       nonDeductedAdvanceNote: 'Not deducted from bill (retained)',
       fullyPaidBadge: 'Fully Paid',
       partlyPaidBadge: 'Partly Paid',
@@ -2468,6 +2472,7 @@ export const translations: Record<Language, TranslationBundle> = {
       namePlaceholder: 'जैसे: Ertiga',
       regLabel: 'गाड़ी नंबर',
       regPlaceholder: 'जैसे: UP45AB1234',
+      sampleImage: 'उदाहरण चित्र',
       photoLabel: 'गाड़ी की फोटो (वैकल्पिक)',
       photoHint: 'अपने आप 300 KB से कम में सेव होगी।',
       fuelTypeLabel: 'ईंधन (Fuel Type)',
@@ -2575,6 +2580,7 @@ export const translations: Record<Language, TranslationBundle> = {
         'अपनी पहली बुकिंग बनाएं — खाली गाड़ी की जांच और किराये का लाइव हिसाब अपने आप होगा।',
       noFilterTitle: 'कोई बुकिंग नहीं मिली',
       noFilterDescription: 'खोज शब्द साफ़ करें या दूसरा स्टेटस चुनें।',
+      searchShort: 'बुकिंग खोजें',
       searchPlaceholder: 'ग्राहक, गाड़ी, पिकअप या ड्रॉप से खोजें...',
       allStatuses: 'सभी',
       startAtLabel: 'ट्रिप शुरू (IST)',
@@ -2937,7 +2943,7 @@ export const translations: Record<Language, TranslationBundle> = {
       totalInWordsLabel: 'शब्दों में कुल राशि',
       bookingDateLabel: 'बुकिंग तारीख',
       fuelLabel: 'ईंधन',
-      advanceSectionLabel: 'एडवांस',
+      farePaidLabel: 'किराए का भुगतान',
       nonDeductedAdvanceNote: 'बिल में नहीं घटाया गया (अलग से जमा)',
       fullyPaidBadge: 'पूरा भुगतान हो गया (Fully Paid)',
       partlyPaidBadge: 'आंशिक भुगतान (Partly Paid)',
@@ -3642,6 +3648,7 @@ export const translations: Record<Language, TranslationBundle> = {
       namePlaceholder: 'jaise: Ertiga',
       regLabel: 'Gaadi Number',
       regPlaceholder: 'jaise: UP45AB1234',
+      sampleImage: 'Sample photo',
       photoLabel: 'Gaadi ki Photo (optional)',
       photoHint: '300 KB se kam mein apne aap save hogi.',
       fuelTypeLabel: 'Fuel Type',
@@ -3749,6 +3756,7 @@ export const translations: Record<Language, TranslationBundle> = {
         'Apni pehli booking banayein — gaadi khali hai ya busy yeh apne aap check hoga.',
       noFilterTitle: 'Koi booking nahi mili',
       noFilterDescription: 'Search saaf karein ya doosra status filter chunein.',
+      searchShort: 'Booking khojein',
       searchPlaceholder: 'Customer, gaadi, pickup ya drop se khojein...',
       allStatuses: 'Sabhi',
       startAtLabel: 'Trip Shuru',
@@ -4111,7 +4119,7 @@ export const translations: Record<Language, TranslationBundle> = {
       totalInWordsLabel: 'Shabdon Mein Kul',
       bookingDateLabel: 'Booking Tarikh',
       fuelLabel: 'Fuel',
-      advanceSectionLabel: 'Advance',
+      farePaidLabel: 'Kiraye ki payment',
       nonDeductedAdvanceNote: 'Bill se nahi ghata (alag rakha gaya)',
       fullyPaidBadge: 'Poora Paid',
       partlyPaidBadge: 'Aadha Paid',
@@ -4561,3 +4569,68 @@ export const translations: Record<Language, TranslationBundle> = {
     },
   },
 };
+
+// Shared labels for the mobile shell and owner actions, in en / hi / hinglish order.
+const ownerLabels = {
+ completed:['Completed','पूरा हुआ','Poora hua'],
+ reversed:['Reversed','उलटा गया','Reverse hua'],
+ pending_sync:['Sync pending','सिंक बाकी','Sync baaki'],
+ failed:['Failed','असफल','Fail hua'],
+ draft:['Draft','ड्राफ्ट','Draft'],
+ finalized:['Finalized','जारी','Final bill'],
+ adjusted:['Adjusted','समायोजित','Adjusted'],
+ replaced:['Replaced','बदला गया','Replace hua'],
+ cancelled:['Cancelled','रद्द','Cancel hua'],
+ credit_note:['Credit note','क्रेडिट नोट','Credit note'],
+ debit_note:['Debit note','डेबिट नोट','Debit note'],
+ fare_revision:['Fare revision','किराया संशोधन','Kiraya badla'],
+ cancellation_retention:['Cancellation retention','रद्द होने पर रखी राशि','Cancel par rakhi rakam'],
+ manage: ['Manage booking','बुकिंग प्रबंधन','Booking manage karein'],
+ archive: ['Archive booking','संग्रह में रखें','Archive karein'],
+ archived:['Archived','संग्रह','Archived'],
+ restore:['Restore booking','बुकिंग वापस लाएँ','Booking restore karein'],
+ archiveHint:['Hide from the booking list. Vehicle reservations, reminders and accounts stay unchanged.','सूची से छिपाएँ। वाहन आरक्षण, रिमाइंडर और हिसाब नहीं बदलेंगे।','List se hatayein. Gaadi ka slot, reminders aur hisaab wahi rahenge.'],
+ restoreHint:['Return this trip to the normal list with its original status.','पुरानी स्थिति के साथ सूची में वापस लाएँ।','Purane status ke saath list mein wapas laayein.'],
+ cancelledHint:['Release the vehicle and review refunds. Keep payment history.','वाहन खाली करें और रिफंड देखें। भुगतान इतिहास सुरक्षित रहेगा।','Gaadi free karein aur refund check karein. History safe rahegi.'],
+ remove:['Permanent delete','हमेशा के लिए हटाएँ','Hamesha ke liye delete'],
+ review:['Review linked records','जुड़े रिकॉर्ड देखें','Linked records dekhein'],
+ mistake:['Incorrect entry','गलत एंट्री','Galat entry'],
+ test:['Test booking','टेस्ट बुकिंग','Test booking'],
+ reason:['Why remove this booking?','बुकिंग क्यों हटाएँ?','Delete kyun karna hai?'],
+ warn:['For test or mistaken entries only. This removes the booking, its payments, expenses, vehicle slots and unissued documents. It does not send a refund. No undo.','केवल टेस्ट या गलत एंट्री के लिए। बुकिंग, भुगतान, खर्च, वाहन स्लॉट व जारी न हुए दस्तावेज़ हमेशा के लिए हटेंगे। पैसे वापस नहीं भेजे जाएँगे।','Sirf test ya galat entry ke liye. Booking, payments, expenses, slots aur unissued bills hamesha ke liye hatenge. Refund nahi bheja jayega.'],
+ issued:['Invoice or correction history is protected. Archive this booking instead.','बिल या संशोधन इतिहास सुरक्षित है। बुकिंग संग्रह में रखें।','Invoice ya correction history protected hai. Archive karein.'],
+ pending:['Resolve pending refunds and offline entries first.','पहले लंबित रिफंड और ऑफलाइन एंट्री पूरी करें।','Pehle pending refunds aur offline entries sync karein.'],
+ ongoing:['An active trip cannot be deleted.','चल रही यात्रा नहीं हटा सकते।','Chalti trip delete nahi hogi.'],
+ linked:['Another transaction depends on this record.','दूसरा लेन-देन इस रिकॉर्ड से जुड़ा है।','Dusri transaction is entry se linked hai.'],
+ verify:['Sign in with Google again, then reopen this booking within 10 minutes.','Google से फिर साइन इन करके 10 मिनट में बुकिंग दोबारा खोलें।','Google se phir sign in karke 10 minute mein booking dobara kholein.'],
+ google:['Verify with Google','Google से सत्यापित करें','Google se verify karein'],
+ term:['I reviewed the records and confirm this is a test or mistaken entry.','मैंने रिकॉर्ड जाँचे हैं। यह टेस्ट या गलत एंट्री है।','Maine records check kiye hain. Ye test ya galat entry hai.'],
+ next:['Continue to final check','अंतिम जाँच करें','Final check karein'],
+ type:['Type this booking reference to delete','हटाने के लिए यह बुकिंग नंबर लिखें','Delete ke liye yeh booking number likhein'],
+ reload:['Review expired or records changed. Reload the booking and check again.','रिकॉर्ड बदल गए या समय पूरा हुआ। दोबारा जाँचें।','Time khatam ya records badal gaye. Dobara check karein.'],
+ unavailable:['Connect to the internet and check migration 005. Nothing will be deleted from this screen without verification.','इंटरनेट और माइग्रेशन 005 जाँचें। बिना सत्यापन रिकॉर्ड नहीं हटेंगे।','Internet aur migration 005 check karein. Verification zaroori hai.'],
+ uncertain:['Update not verified. Check the booking online before retrying.','बदलाव की पुष्टि नहीं हुई। फिर प्रयास से पहले ऑनलाइन जाँचें।','Update confirm nahi hua. Retry se pehle online check karein.'],
+ removed:['Booking permanently deleted','बुकिंग हटा दी गई','Booking delete ho gayi'],
+ changed:['Booking list updated','बुकिंग सूची अपडेट हुई','Booking list update ho gayi'],
+ bill:['Fare total','कुल किराया','Total kiraya'],
+ received:['Net received','कुल प्राप्त','Net mila'],
+ balance:['Balance due','बकाया','Baaki'],
+ payments:['Payments','भुगतान','Payments'],
+ expenses:['Expenses','खर्च','Kharche'],
+ documents:['Bills','बिल','Bills'],
+ adjustments:['Corrections','संशोधन','Corrections'],
+ today:['Today','आज','Aaj'],
+ new:['New','नया','Naya'],
+ upNext:['Up next','आगे की यात्राएँ','Agli trips'],
+ trip:['Next trip','अगली यात्रा','Agli trip'],
+ active:['On the road','यात्रा जारी','Trip jaari hai'],
+ money:['Overview','सारांश','Hisaab'],
+ edited:['Booking updated','बुकिंग अपडेट हुई','Booking update hui'],
+ step:['Step','चरण','Step'],
+ success:['Confirmed','पुष्टि हुई','Confirmed'],
+ dueHint:['Archive keeps outstanding payments in reports.','संग्रह की बकाया राशि रिपोर्ट में शामिल है।','Archived payments reports mein rahenge.'],
+} as const;
+export function mobileText(lang:Language) {
+ const i=lang==='hi'?1:lang==='hinglish'?2:0;
+ return (key:keyof typeof ownerLabels)=>ownerLabels[key][i];
+}

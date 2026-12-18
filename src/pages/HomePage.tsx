@@ -1,6 +1,8 @@
+import { BookingVehiclePhoto } from '../components/VehiclePhoto';
+import { mobileText } from '../i18n/translations';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { m, useReducedMotion } from 'motion/react';
+import { StartTripModal } from '../components/StartTripModal';
 import { BottomSheet } from '../components/BottomSheet';
 import { BookingStatusBadge } from '../components/BookingStatusBadge';
 import { Icon } from '../components/Icon';
@@ -15,18 +17,13 @@ import { useAuth } from '../context/AuthContext';
 import { usePageLayout } from '../context/PageLayoutContext';
 import { usePreferences } from '../context/PreferencesContext';
 import { useToast } from '../context/ToastContext';
-import {
-  buildWhatsAppUrl,
-  classifyBillCategory,
-} from '../lib/billLinks';
-import {
-  bookingFullyPaid,
-  resolveIndependentJourneyStatus,
-} from '../lib/customerBalance';
+import { buildWhatsAppUrl, classifyBillCategory } from '../lib/billLinks';
+import { bookingFullyPaid, bookingBalance } from '../lib/customerBalance';
 import { formatTripDateSpan } from '../lib/dateRangeIst';
 import {
   formatDateDDMMMYYYY,
   formatINR,
+  formatTimeIST,
   toISTDateInput,
   toTelHref,
 } from '../lib/format';
@@ -38,7 +35,7 @@ import {
 } from '../lib/homeSummary';
 import { computeDashboardMetrics } from '../lib/financialReports';
 import { checkAndNotifyOwnerReminders } from '../lib/notifications';
-import { hasAnimatedOnce, markAnimatedOnce } from '../lib/motionOnce';
+
 import {
   buildThreeDayReminderText,
   getThreeDayReminderCandidates,
@@ -54,31 +51,20 @@ import type {
 } from '../types/database';
 
 const HOME_BOOKING_SELECT =
-  '*, booking_vehicles(*), vehicle:vehicles(id, name, reg_number, color, fuel_type), customer:customers(id, name, phone, alternate_phone, address, gstin), payments(*)';
+  '*, booking_vehicles(*), vehicle:vehicles(id, name, reg_number, color, fuel_type, photo_path), customer:customers(id, name, phone, alternate_phone, address, gstin), payments(*)';
 
 export function HomePage() {
   const { profile } = useAuth();
-  const { lang, theme, t } = usePreferences();
+  const { lang, t } = usePreferences();
   const { showToast } = useToast();
   const pageLayout = usePageLayout();
-  const reduceMotion = useReducedMotion();
-  const suvAnimatedRef = useRef(hasAnimatedOnce('home:hero:suv'));
-
-  useEffect(() => {
-    if (!suvAnimatedRef.current) {
-      markAnimatedOnce('home:hero:suv');
-    }
-  }, []);
-
+  const [starting, setStarting] = useState<BookingWithRelations | null>(null);
   const todayYmd = useMemo(() => toISTDateInput(), []);
-  const [overviewPeriod, setOverviewPeriod] =
-    useState<OverviewPeriod>('this_month');
+  const [overviewPeriod, setOverviewPeriod] = useState<OverviewPeriod>('this_month');
   const [bookings, setBookings] = useState<BookingWithRelations[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
-  const [bills, setBills] = useState<
-    Pick<BillRecord, 'status' | 'total_amount'>[]
-  >([]);
+  const [bills, setBills] = useState<Pick<BillRecord, 'status' | 'total_amount'>[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -123,9 +109,7 @@ export function HomePage() {
       } else {
         setBookings((bRes.data ?? []) as unknown as BookingWithRelations[]);
         setVehicles((vRes.data ?? []) as Vehicle[]);
-        setBills(
-          (billRes.data ?? []) as Pick<BillRecord, 'status' | 'total_amount'>[],
-        );
+        setBills((billRes.data ?? []) as Pick<BillRecord, 'status' | 'total_amount'>[]);
         setExpenses((expRes.data ?? []) as Expense[]);
       }
     } catch (err) {
@@ -198,18 +182,10 @@ export function HomePage() {
     lang,
   ]);
 
-  const activeVehicleCount = useMemo(
-    () => vehicles.filter((v) => v.active).length,
-    [vehicles],
-  );
+  const activeVehicleCount = useMemo(() => vehicles.filter((v) => v.active).length, [vehicles]);
 
-  const businessName =
-    profile?.business_name?.trim() || profile?.full_name?.trim() || t.appName;
-  const ownerGreetingName = profile?.full_name?.trim() || businessName;
-  const isDark = theme === 'dark';
-  const heroBgSrc = isDark
-    ? '/brand/generated/home-hero-dark.jpg'
-    : '/brand/generated/home-hero-light.jpg';
+  const businessName = profile?.business_name?.trim() || profile?.full_name?.trim() || t.appName;
+  const ui = mobileText(lang);
   const todayDateDisplay = useMemo(() => {
     const weekday = new Intl.DateTimeFormat(lang === 'hi' ? 'hi-IN' : 'en-IN', {
       weekday: 'short',
@@ -218,13 +194,22 @@ export function HomePage() {
     return `${formatDateDDMMMYYYY(todayYmd)}, ${weekday}`;
   }, [todayYmd, lang]);
 
-  const featuredTodayBooking =
-    summary.ongoingTrips[0] ?? summary.todayTrips[0] ?? null;
-  const featuredJourneyStatus = featuredTodayBooking
-    ? resolveIndependentJourneyStatus(featuredTodayBooking)
-    : null;
-  const activeTripsCount =
-    dashMetrics.activeJourneysCount + dashMetrics.upcomingJourneysCount;
+  const visibleTrips = [
+    ...summary.ongoingTrips,
+    ...bookings
+      .filter(
+        (b) =>
+          b.status === 'confirmed' &&
+          b.booking_status !== 'draft' &&
+          b.journey_status !== 'completed' &&
+          (toISTDateInput(b.start_at) >= todayYmd ||
+            (b.end_at && toISTDateInput(b.end_at) >= todayYmd)),
+      )
+      .sort((a, b) => a.start_at.localeCompare(b.start_at)),
+  ].slice(0, 3);
+  const lead = visibleTrips[0];
+  const phone = toTelHref(lead?.customer?.phone);
+  const activeTripsCount = dashMetrics.activeJourneysCount + dashMetrics.upcomingJourneysCount;
 
   const totalAlertsCount =
     summary.pendingPaymentEntries.length +
@@ -264,11 +249,7 @@ export function HomePage() {
   );
 
   return (
-    <Page
-      title={t.pages.home.title}
-      actions={topActions}
-      className="flex flex-1 flex-col"
-    >
+    <Page title={t.pages.home.title} actions={topActions} className="flex flex-1 flex-col">
       <div
         onTouchStart={(e) => {
           const top = pageLayout?.scrollRef.current?.scrollTop ?? 0;
@@ -300,328 +281,191 @@ export function HomePage() {
           </div>
         ) : null}
 
-        {/* 1. Scenic Hero Banner */}
-        <section
-          className={`relative -mx-[var(--page-px)] -mt-[var(--space-4)] overflow-hidden sm:mx-0 sm:mt-0 sm:rounded-[var(--radius-xl)] sm:border sm:border-[var(--border)] ${
-            isDark ? 'bg-[#071426]' : 'bg-[#F5F7FB]'
-          }`}
-        >
-          {/* Theme-matched Mountain Highway Image */}
-          <img
-            src={heroBgSrc}
-            alt=""
-            width={isDark ? 935 : 1024}
-            height={isDark ? 1024 : 935}
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-85 select-none"
-          />
-
-          {/* Subtle golden horizon rim + smooth bottom fade into background */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_88%_34%,rgba(221,170,69,0.22),transparent_58%)]"
-          />
-          <div
-            aria-hidden="true"
-            className={`pointer-events-none absolute inset-0 ${
-              isDark
-                ? 'bg-gradient-to-r from-[#071426]/95 via-[#071426]/80 via-55% to-transparent'
-                : 'bg-gradient-to-r from-[#F5F7FB]/96 via-[#F5F7FB]/82 via-55% to-transparent'
-            }`}
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[var(--bg)] to-transparent sm:hidden"
-          />
-
-          {/* White SUV Cutout */}
-          <m.img
-            src="/brand/generated/hero-suv.webp"
-            alt="Fleet SUV"
-            width={1920}
-            height={819}
-            initial={
-              reduceMotion || suvAnimatedRef.current
-                ? false
-                : { opacity: 0, x: 14 }
-            }
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-            onAnimationComplete={() => {
-              suvAnimatedRef.current = true;
-            }}
-            className="pointer-events-none absolute right-0 bottom-1.5 z-10 w-[47%] max-w-[230px] object-contain object-bottom drop-shadow-[0_12px_22px_rgba(6,17,33,0.48)] select-none sm:right-4 sm:bottom-0 sm:w-[40%] sm:max-w-[300px]"
-          />
-
-          {/* Left Content Stack */}
-          <div className="relative z-20 max-w-[65%] space-y-1.5 px-[var(--page-px)] py-4 sm:max-w-[58%] sm:px-6 sm:py-6">
-            <p className="inline-flex items-center gap-1.5 text-[clamp(0.75rem,3vw,0.875rem)] font-bold text-[#9A6708] tabular-nums dark:text-[var(--accent)]">
-              <Icon name="calendar" size={16} />
-              <span>{todayDateDisplay}</span>
-            </p>
-
-            <h2
-              className={`font-heading text-[clamp(1.1875rem,4.8vw,1.875rem)] leading-tight font-extrabold break-words ${
-                isDark ? 'text-white' : 'text-[#0B1F3A]'
-              }`}
-            >
-              {t.home.welcomePrefix},{' '}
-              <span className="text-[#9A6708] dark:text-[#F4C76A]">
-                {ownerGreetingName}
-              </span>
-            </h2>
-
-            <p
-              className={`text-[clamp(0.75rem,3.1vw,0.9375rem)] leading-snug break-words ${
-                isDark ? 'text-slate-200' : 'text-[#334155]'
-              }`}
-            >
-              {t.home.heroSubtitle}
-            </p>
-
-            <div className="pt-1.5">
-              <Link
-                to="/bookings/new"
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--accent)] px-5 text-[clamp(0.8125rem,3.3vw,0.9375rem)] font-bold text-[var(--on-accent)] shadow-[var(--shadow-md)] transition-transform active:scale-[0.97] hover:bg-[var(--accent-hover)]"
-              >
-                <span>{t.home.newBookingCta}</span>
-                <Icon name="arrowRight" size={16} />
-              </Link>
-            </div>
-          </div>
-        </section>
-
+        <div className="day-heading">
+          <h2>{ui('today')}</h2>
+          <Link to="/calendar">
+            {todayDateDisplay}
+            <Icon name="chevronDown" size={16} />
+          </Link>
+        </div>
         <OfflineSyncBanner onSynced={() => void loadHome(true)} />
 
         {loading ? (
-          <div className="space-y-3">
-            <SkeletonCard lines={3} />
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <SkeletonCard lines={1} />
-              <SkeletonCard lines={1} />
-              <SkeletonCard lines={1} />
+          <div className="desk-grid" aria-busy="true">
+            <div className="grid gap-3">
+              <SkeletonCard lines={5} className="min-h-[250px]" />
               <SkeletonCard lines={1} />
             </div>
+            <SkeletonCard lines={4} className="min-h-[160px]" />
           </div>
         ) : error ? (
           <ErrorState message={error} onRetry={() => void loadHome(false)} />
         ) : (
           <>
-            {/* 2. Overview Card */}
-            <section
-              className="relative overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5"
-              style={{ boxShadow: 'var(--shadow-md)' }}
-            >
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_92%_4%,rgba(221,170,69,0.16),transparent_56%)]"
-              />
-
-              <div className="relative z-10 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[#9A6708] dark:text-[var(--accent)]">
-                      <Icon name="barChart" size={18} />
-                    </span>
-                    <h2 className="font-heading text-[clamp(0.9375rem,3.8vw,1.125rem)] leading-tight font-bold break-words text-[var(--text)]">
-                      {t.home.overviewShortTitle}
-                    </h2>
-                  </div>
-
-                  <select
-                    aria-label={t.home.businessOverviewTitle}
-                    value={overviewPeriod}
-                    onChange={(e) =>
-                      setOverviewPeriod(e.target.value as OverviewPeriod)
-                    }
-                    className="min-h-[44px] max-w-[52%] shrink-0 rounded-full border border-[var(--border)] bg-[var(--surface-sunken)] px-2.5 text-base font-semibold text-[var(--text)] focus:border-[var(--accent)] focus:outline-none sm:max-w-full sm:px-3"
-                  >
-                    <option value="this_month">
-                      {t.home.overviewPeriodThisMonth}
-                    </option>
-                    <option value="last_30_days">
-                      {t.home.overviewPeriodLast30Days}
-                    </option>
-                    <option value="all_time">
-                      {t.home.overviewPeriodAllTime}
-                    </option>
-                  </select>
-                </div>
-
-                <div className="grid grid-cols-3 divide-x divide-[var(--border)]/65 pt-2">
-                  <Link
-                    to="/bookings"
-                    className="flex min-w-0 flex-col items-start gap-1 pr-2 transition-opacity hover:opacity-85 sm:px-3 sm:first:pl-0"
-                  >
-                    <Icon
-                      name="calendar"
-                      size={20}
-                      className="shrink-0 text-[#9A6708] dark:text-[var(--accent)]"
-                    />
-                    <p className="font-heading text-[clamp(1rem,4.4vw,1.375rem)] leading-tight font-extrabold text-[var(--text)] tabular-nums">
-                      {overviewStats.totalBookings}
-                    </p>
-                    <p className="text-[clamp(0.6875rem,2.6vw,0.8125rem)] leading-tight font-medium break-words text-[var(--text-muted)]">
-                      {t.home.totalBookingsLabel}
-                    </p>
+            <div className="desk-grid">
+              <div className="itinerary">
+                {lead ? (
+                  <article className="ticket-main">
+                    <header>
+                      <strong>
+                        <i />
+                        {lead.status === 'ongoing' ? ui('active') : ui('trip')}
+                      </strong>
+                      <Link to="/bookings">
+                        {t.home.allBookingsShortcut}
+                        <Icon name="chevronRight" size={16} />
+                      </Link>
+                    </header>
+                    <Link className="route-split" to={'/bookings/' + lead.id}>
+                      <time>
+                        <b>{formatTimeIST(lead.start_at).split(' ')[0]}</b>
+                        <span>{formatTimeIST(lead.start_at).split(' ')[1]}</span>
+                        <small>
+                          {toISTDateInput(lead.start_at) === todayYmd
+                            ? ui('today')
+                            : formatDateDDMMMYYYY(lead.start_at)}
+                        </small>
+                      </time>
+                      <div className="stop-list">
+                        <strong>{lead.pickup}</strong>
+                        <strong>{lead.drop_place || '—'}</strong>
+                      </div>
+                    </Link>
+                    <div className="passenger">
+                      <span>
+                        <Icon name="user" size={16} />
+                        {lead.customer?.name}
+                      </span>
+                      <span className="lead-car">
+                        <BookingVehiclePhoto vehicle={lead.vehicle} />
+                        <span>
+                          {lead.vehicle?.name}
+                          <small>{lead.vehicle?.reg_number}</small>
+                        </span>
+                      </span>
+                    </div>
+                    <div className="fare-line">
+                      <span>{ui('balance')}</span>
+                      <b>{formatINR(bookingBalance(lead))}</b>
+                    </div>
+                    <footer>
+                      {lead.status === 'confirmed' ? (
+                        <button type="button" onClick={() => setStarting(lead)}>
+                          <Icon name="play" size={18} />
+                          {t.bookings.startTripButton}
+                        </button>
+                      ) : (
+                        <Link to={'/bookings/' + lead.id}>
+                          {t.calendar.openBooking}
+                          <Icon name="arrowRight" size={18} />
+                        </Link>
+                      )}
+                      {phone && (
+                        <a href={phone} aria-label={t.customers.callButton}>
+                          <Icon name="phone" size={20} />
+                        </a>
+                      )}
+                    </footer>
+                  </article>
+                ) : (
+                  <Link className="journey-empty" to="/calendar">
+                    <Icon name="calendar" size={20} />
+                    {t.home.noTodayTrips}
+                    <Icon name="chevronRight" size={18} />
                   </Link>
-
-                  <Link
-                    to="/bookings"
-                    className="flex min-w-0 flex-col items-start gap-1 px-2.5 transition-opacity hover:opacity-85 sm:px-4"
-                  >
-                    <Icon
-                      name="car"
-                      size={20}
-                      className="shrink-0 text-[#9A6708] dark:text-[var(--accent)]"
-                    />
-                    <p className="font-heading text-[clamp(1rem,4.4vw,1.375rem)] leading-tight font-extrabold text-[var(--text)] tabular-nums">
-                      {activeTripsCount}
-                    </p>
-                    <p className="text-[clamp(0.6875rem,2.6vw,0.8125rem)] leading-tight font-medium break-words text-[var(--text-muted)]">
-                      {t.home.activeTripsLabel}
-                    </p>
+                )}
+                <div className="fast-actions">
+                  <Link to="/bookings/new">
+                    <Icon name="calendarCheck" />
+                    {t.fab.newBooking}
+                    <Icon name="sparkles" size={16} />
                   </Link>
-
-                  <Link
-                    to="/accounts"
-                    className="flex min-w-0 flex-col items-start gap-1 pl-2.5 transition-opacity hover:opacity-85 sm:px-4 sm:last:pr-0"
-                  >
-                    <Icon
-                      name="wallet"
-                      size={20}
-                      className="shrink-0 text-[#9A6708] dark:text-[var(--accent)]"
-                    />
-                    <p className="font-heading text-[clamp(1rem,4.4vw,1.375rem)] leading-tight font-extrabold break-words text-[var(--text)] tabular-nums">
-                      <AnimatedNumber
-                        value={overviewStats.totalEarnings}
-                        format={formatINR}
-                        animationKey={`home:earn:${overviewPeriod}`}
-                      />
-                    </p>
-                    <p className="text-[clamp(0.6875rem,2.6vw,0.8125rem)] leading-tight font-medium break-words text-[var(--text-muted)]">
-                      {t.home.revenueShortLabel}
-                    </p>
+                  <Link to="/bookings?status=pending">
+                    <Icon name="wallet" />
+                    {t.fab.addPayment}
                   </Link>
                 </div>
               </div>
-            </section>
-
-            {/* 3. 2x2 Quick Action Cards */}
-            <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
-              <Link
-                to="/bookings/new"
-                className="flex min-h-[58px] items-center justify-between gap-1.5 rounded-2xl border border-[#DDAA45] bg-gradient-to-r from-[#F9E7B2] via-[#F4C76A] to-[#DDAA45] px-3 py-2.5 text-[clamp(0.75rem,3.2vw,0.875rem)] font-bold text-[#0B1F3A] shadow-[var(--shadow-sm)] transition-transform active:scale-[0.97] sm:min-h-[60px] sm:px-3.5"
-              >
-                <span className="flex min-w-0 items-center gap-2">
-                  <Icon name="calendarCheck" size={20} className="shrink-0" />
-                  <span className="leading-snug break-words">{t.fab.newBooking}</span>
-                </span>
-                <Icon name="arrowRight" size={16} className="shrink-0" />
-              </Link>
-
-              <Link
-                to="/bookings?status=pending"
-                className="flex min-h-[58px] items-center justify-between gap-1.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-[clamp(0.75rem,3.2vw,0.875rem)] font-bold text-[var(--text)] shadow-[var(--shadow-sm)] transition active:scale-[0.97] hover:border-[var(--accent)] sm:min-h-[60px] sm:px-3.5"
-              >
-                <span className="flex min-w-0 items-center gap-2">
-                  <Icon name="creditCard" size={20} className="shrink-0 text-[var(--text)]" />
-                  <span className="leading-snug break-words">{t.fab.addPayment}</span>
-                </span>
-                <Icon
-                  name="chevronRight"
-                  size={16}
-                  className="shrink-0 text-[var(--text-muted)]"
-                />
-              </Link>
-
-              <Link
-                to="/vehicles"
-                className="flex min-h-[58px] items-center justify-between gap-1.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-[clamp(0.75rem,3.2vw,0.875rem)] font-bold text-[var(--text)] shadow-[var(--shadow-sm)] transition active:scale-[0.97] hover:border-[var(--accent)] sm:min-h-[60px] sm:px-3.5"
-              >
-                <span className="flex min-w-0 items-center gap-2">
-                  <Icon name="car" size={20} className="shrink-0 text-[var(--text)]" />
-                  <span className="leading-snug break-words">{t.fab.addVehicle}</span>
-                </span>
-                <Icon
-                  name="chevronRight"
-                  size={16}
-                  className="shrink-0 text-[var(--text-muted)]"
-                />
-              </Link>
-
-              <Link
-                to="/bookings"
-                className="flex min-h-[58px] items-center justify-between gap-1.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-[clamp(0.75rem,3.2vw,0.875rem)] font-bold text-[var(--text)] shadow-[var(--shadow-sm)] transition active:scale-[0.97] hover:border-[var(--accent)] sm:min-h-[60px] sm:px-3.5"
-              >
-                <span className="flex min-w-0 items-center gap-2">
-                  <Icon name="bookings" size={20} className="shrink-0 text-[var(--text)]" />
-                  <span className="leading-snug break-words">{t.home.allBookingsShortcut}</span>
-                </span>
-                <Icon
-                  name="chevronRight"
-                  size={16}
-                  className="shrink-0 text-[var(--text-muted)]"
-                />
-              </Link>
-            </section>
-
-            {/* 4. Today's Booking Summary Row */}
-            <section>
-              <Link
-                to={featuredTodayBooking ? `/bookings/${featuredTodayBooking.id}` : '/bookings'}
-                className="flex min-h-[68px] items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-3 shadow-[var(--shadow-sm)] transition hover:border-[var(--accent)] active:scale-[0.99]"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[#9A6708] dark:text-[var(--accent)]">
-                    <Icon name="car" size={20} />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="font-heading text-sm leading-tight font-bold text-[var(--text)]">
-                      {t.home.todayBookingTitle}
-                    </p>
-                    <p className="mt-0.5 truncate text-xs text-[var(--text-muted)] tabular-nums">
-                      {featuredTodayBooking
-                        ? [
-                            featuredTodayBooking.customer?.name,
-                            [
-                              featuredTodayBooking.pickup,
-                              featuredTodayBooking.drop_place,
-                            ]
-                              .filter(Boolean)
-                              .join(' → '),
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')
-                        : t.home.noTodayTrips}
-                    </p>
-                  </div>
+              <section className="money-panel">
+                <header>
+                  <h2>{ui('money')}</h2>
+                  <label>
+                    <select
+                      aria-label={t.home.businessOverviewTitle}
+                      value={overviewPeriod}
+                      onChange={(e) => setOverviewPeriod(e.target.value as OverviewPeriod)}
+                    >
+                      <option value="this_month">{t.home.overviewPeriodThisMonth}</option>
+                      <option value="last_30_days">{t.home.overviewPeriodLast30Days}</option>
+                      <option value="all_time">{t.home.overviewPeriodAllTime}</option>
+                    </select>
+                    <Icon name="chevronDown" size={16} />
+                  </label>
+                </header>
+                <div className="money-pair">
+                  <Link className="journey-copy" to="/accounts">
+                    {t.home.revenueShortLabel}
+                    <strong>
+                      <AnimatedNumber
+                        value={overviewStats.totalEarnings}
+                        format={formatINR}
+                        animationKey="home:earn"
+                      />
+                    </strong>
+                  </Link>
+                  <Link to="/bookings?status=pending">
+                    {t.home.pendingBalanceLabel} · {t.home.overviewPeriodAllTime}
+                    <strong>{formatINR(summary.totalPendingBalance)}</strong>
+                  </Link>
                 </div>
-
-                <div className="flex shrink-0 items-center gap-2">
-                  {featuredTodayBooking && featuredJourneyStatus ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--success-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--success)]">
-                      <span className="h-1.5 w-1.5 rounded-full bg-[var(--success)]" />
-                      <span>
-                        {featuredJourneyStatus === 'in_progress'
-                          ? t.bookingV3.statuses.journey.in_progress
-                          : t.bookingV3.statuses.operational.upcoming}
-                      </span>
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center rounded-full bg-[var(--surface-sunken)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-muted)] tabular-nums">
-                      0
-                    </span>
-                  )}
-                  <Icon
-                    name="chevronRight"
-                    size={16}
-                    className="shrink-0 text-[var(--text-muted)]"
-                  />
+                <div className="stat-pair">
+                  <Link to="/bookings">
+                    {t.home.totalBookingsLabel}
+                    <b>{overviewStats.totalBookings}</b>
+                  </Link>
+                  <Link to="/bookings">
+                    {t.home.activeTripsLabel}
+                    <b>{activeTripsCount}</b>
+                  </Link>
                 </div>
-              </Link>
-            </section>
-
+                <div className="desk-links">
+                  <Link to="/bills">
+                    <Icon name="bills" size={18} />
+                    {t.bill.billsList.title}
+                  </Link>
+                  <Link to="/vehicles">
+                    <Icon name="car" size={18} />
+                    {t.vehicles.title}
+                  </Link>
+                </div>
+              </section>
+              {visibleTrips.length > 1 && (
+                <section className="later">
+                  <h2>{ui('upNext')}</h2>
+                  {visibleTrips.slice(1).map((b) => (
+                    <Link to={'/bookings/' + b.id} key={b.id}>
+                      <time>
+                        {formatTimeIST(b.start_at)}
+                        <small>{formatDateDDMMMYYYY(b.start_at)}</small>
+                      </time>
+                      <b>
+                        {b.pickup} → {b.drop_place}
+                      </b>
+                      <Icon name="chevronRight" size={18} />
+                    </Link>
+                  ))}
+                </section>
+              )}
+            </div>
+            <StartTripModal
+              booking={starting}
+              onClose={() => setStarting(null)}
+              onStarted={(update) => {
+                setBookings((list) =>
+                  list.map((b) => (b.id === update.id ? { ...b, ...update } : b)),
+                );
+              }}
+            />
             {/* Add first vehicle hint */}
             {activeVehicleCount === 0 ? (
               <section className="flex flex-col gap-3 rounded-[var(--radius-xl)] border border-[var(--accent)]/50 bg-[var(--accent-soft)] p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -633,9 +477,7 @@ export function HomePage() {
                     <h2 className="text-base font-bold text-[var(--text)]">
                       {t.home.addVehicleHintTitle}
                     </h2>
-                    <p className="text-sm text-[var(--text-muted)]">
-                      {t.home.addVehicleHintDesc}
-                    </p>
+                    <p className="text-sm text-[var(--text-muted)]">{t.home.addVehicleHintDesc}</p>
                   </div>
                 </div>
                 <Link
@@ -656,10 +498,7 @@ export function HomePage() {
             onClose={() => setPayEntry(null)}
             onSaved={(savedPay, queued) => {
               const targetBooking = payEntry.booking;
-              const nextRemaining = Math.max(
-                0,
-                payEntry.balance - Number(savedPay.amount ?? 0),
-              );
+              const nextRemaining = Math.max(0, payEntry.balance - Number(savedPay.amount ?? 0));
               setPayEntry(null);
               if (!queued) {
                 setReceiptInfo({
@@ -711,11 +550,7 @@ export function HomePage() {
 
             {totalAlertsCount === 0 && reminderCandidates.length === 0 ? (
               <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-[var(--success)]/35 bg-[var(--success-soft)] px-4 py-6 text-center">
-                <Icon
-                  name="checkCircle"
-                  size={24}
-                  className="text-[var(--success)]"
-                />
+                <Icon name="checkCircle" size={24} className="text-[var(--success)]" />
                 <p className="text-sm font-semibold text-[var(--success)]">
                   {t.settings.notifications.allClearText}
                 </p>
@@ -784,14 +619,9 @@ export function HomePage() {
                   <section className="space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="flex items-center gap-2 text-sm font-bold text-[var(--text)]">
-                        <Icon
-                          name="hourglass"
-                          size={16}
-                          className="text-[var(--warning)]"
-                        />
+                        <Icon name="hourglass" size={16} className="text-[var(--warning)]" />
                         <span>
-                          {t.home.pendingPaymentsTitle} (
-                          {summary.pendingPaymentEntries.length})
+                          {t.home.pendingPaymentsTitle} ({summary.pendingPaymentEntries.length})
                         </span>
                       </h3>
                       <span className="rounded-full bg-[var(--warning-soft)] px-2.5 py-0.5 text-xs font-extrabold text-[var(--warning)] tabular-nums">
@@ -853,9 +683,7 @@ export function HomePage() {
                                 </p>
                                 <p
                                   className={`text-sm font-extrabold ${
-                                    isOverdue
-                                      ? 'text-[var(--danger)]'
-                                      : 'text-[var(--warning)]'
+                                    isOverdue ? 'text-[var(--danger)]' : 'text-[var(--warning)]'
                                   }`}
                                 >
                                   {formatINR(entry.balance)}
@@ -895,11 +723,7 @@ export function HomePage() {
                 {summary.todayTrips.length > 0 ? (
                   <section className="space-y-2.5">
                     <h3 className="flex items-center gap-2 text-sm font-bold text-[var(--text)]">
-                      <Icon
-                        name="route"
-                        size={16}
-                        className="text-[var(--accent)]"
-                      />
+                      <Icon name="route" size={16} className="text-[var(--accent)]" />
                       <span>
                         {t.home.todayTitle} ({summary.todayTrips.length})
                       </span>
@@ -924,10 +748,7 @@ export function HomePage() {
                               {formatTripDateSpan(b.start_at, b.end_at)}
                             </p>
                           </div>
-                          <BookingStatusBadge
-                            status={b.status}
-                            fullyPaid={bookingFullyPaid(b)}
-                          />
+                          <BookingStatusBadge status={b.status} fullyPaid={bookingFullyPaid(b)} />
                         </Link>
                       ))}
                     </div>
@@ -955,16 +776,10 @@ export function HomePage() {
                       {summary.expiryWarnings.map((w) => {
                         const badgeText =
                           w.daysRemaining < 0
-                            ? t.home.expiredAgo.replace(
-                                '{days}',
-                                String(Math.abs(w.daysRemaining)),
-                              )
+                            ? t.home.expiredAgo.replace('{days}', String(Math.abs(w.daysRemaining)))
                             : w.daysRemaining === 0
                               ? t.home.expiresToday
-                              : t.home.expiresIn.replace(
-                                  '{days}',
-                                  String(w.daysRemaining),
-                                );
+                              : t.home.expiresIn.replace('{days}', String(w.daysRemaining));
                         const isOverdue = w.daysRemaining <= 0;
 
                         return (
@@ -981,8 +796,7 @@ export function HomePage() {
                               />
                               <div className="min-w-0">
                                 <p className="break-words leading-snug font-semibold text-[var(--text)]">
-                                  {w.vehicleName} ({w.regNumber}) ·{' '}
-                                  {t.home.docTypes[w.docType]}
+                                  {w.vehicleName} ({w.regNumber}) · {t.home.docTypes[w.docType]}
                                 </p>
                                 <p className="text-xs text-[var(--text-muted)] tabular-nums">
                                   {formatDateDDMMMYYYY(w.expiryDate)}
@@ -1016,11 +830,7 @@ export function HomePage() {
                 <Icon name="bell" size={16} className="text-[var(--accent)]" />
                 <span>{t.settings.notifications.manageAlertsLink}</span>
               </span>
-              <Icon
-                name="chevronRight"
-                size={16}
-                className="text-[var(--text-muted)]"
-              />
+              <Icon name="chevronRight" size={16} className="text-[var(--text-muted)]" />
             </Link>
           </div>
         </BottomSheet>
