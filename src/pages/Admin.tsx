@@ -1,3 +1,4 @@
+import { DeskBox, Timeline, deskRPC } from '../components/AdminDesk';
 import './superadmin.css';
 import {
   LayoutDashboard,
@@ -33,13 +34,13 @@ import {
   Eye,
   Ban,
   PauseCircle,
-  Send,
+  StickyNote,
   FileCheck2,
   Trash2,
   Globe,
   Save,
   ChartNoAxesCombined,
-  Headphones,
+  ShieldAlert as Emergency,
   CheckCheck,
   ShieldAlert,
 } from 'lucide-react';
@@ -184,6 +185,7 @@ function Flags({ value, on }: { value: string[]; on: (a: string[]) => void }) {
 }
 export function Admin() {
   const { me, refresh } = useAccess();
+  const [box, ask] = useState<Parameters<typeof DeskBox>[0]['request']>();
   const [data, set] = useState<Model>(),
     [tab, go] = useState(0),
     [id, select] = useState(''),
@@ -227,6 +229,7 @@ export function Admin() {
     move(1);
   }
   function move(i: number, p?: Person) {
+    activity('');
     select(p?.id || '');
     restrict(p?.disabled || []);
     show('');
@@ -234,69 +237,136 @@ export function Admin() {
     fail('');
     document.querySelector('[data-page-content]')?.scrollTo(0, 0);
   }
-  async function save(
+  function save(
     op: string,
     value: string,
     target?: string,
     args: Record<string, unknown> = {},
   ) {
-    if (busy) return;
-    const reason =
-      op === 'status' && !['approved', 'grace'].includes(value)
-        ? prompt('Reason visible to this user')?.trim()
-        : '';
-    if (
-      reason === undefined ||
-      !confirm(
-        [
-          op.toUpperCase(),
-          value,
-          people.find((p) => p.id === target)?.email ||
-            (!target ? 'Platform-wide' : ''),
-        ].join(' · ') + '?',
-      )
-    )
-      return;
-    wait(true);
-    fail('');
-    try {
-      await portal(op, { id: target, value, reason, ...args });
-      await load();
-      await refresh();
-      showToast({ message: 'Saved', tone: 'info' });
-    } catch (e) {
-      fail((e as Error).message);
-    } finally {
-      wait(false);
-    }
+    const title: Record<string, string> = {
+      settings: 'Update platform settings',
+      devices: 'Clear all push devices',
+      logout: 'Require a new sign-in',
+      remove_device: 'Disconnect device',
+      limits: 'Update account limits',
+      features: 'Save restrictions',
+    };
+    const scope = target
+      ? people.find((p) => p.id === target)?.email || target
+      : 'All accounts';
+    const detail =
+      op === 'settings'
+        ? value +
+          ' registration · Maintenance ' +
+          (args.maintenance ? 'on' : 'off') +
+          ' · Minimum build ' +
+          args.minimum
+        : op === 'limits'
+          ? args.cars +
+            ' vehicles · ' +
+            args.trips +
+            ' bookings (0 = unlimited)'
+          : op === 'features'
+            ? (args.disabled as string[]).join(', ') ||
+              'No individual restrictions'
+            : op === 'logout'
+              ? 'Existing sessions will sign out on the next check. Push devices will be cleared.'
+              : 'Push reminders will stop on the affected devices.';
+    ask({
+      title: title[op] || 'Confirm changes',
+      action: 'Confirm',
+      detail: scope + ' · ' + detail,
+      danger: ['logout', 'remove_device', 'devices'].includes(op),
+      run: async () => {
+        const result = await portal(op, { id: target, value, ...args });
+        if (result !== true) throw Error('Sign in again');
+        await load();
+        await refresh();
+        showToast({ message: 'Saved', tone: 'info' });
+      },
+    });
   }
   function message(target?: string) {
-    const text = prompt('Send an announcement (3–350 characters)');
-    if (text) void save('notice', text, target);
+    ask({
+      title: target ? 'Notify account' : 'Broadcast message',
+      detail: target
+        ? people.find((p) => p.id === target)?.email || target
+        : 'This message goes to all users and may appear on lock screens.',
+      input: 'Message',
+      max: 350,
+      action: target ? 'Send' : 'Send to all',
+      phrase: target ? undefined : 'SEND',
+      run: async (value) => {
+        if ((await portal('notice', { id: target, value })) !== true)
+          throw Error('Please sign in again');
+        await load();
+        showToast({ message: 'Announcement saved', tone: 'info' });
+      },
+    });
   }
-  async function eraseProof(p: Person) {
-    if (
-      !supabase ||
-      busy ||
-      !confirm(
-        'Permanently clear the proof and supporting text for ' + p.email + '?',
-      )
-    )
-      return;
-    wait(true);
-    try {
-      const { error } = await supabase.storage
-        .from('proof51')
-        .remove([p.id + '/' + p.code]);
-      if (error) throw error;
-      await portal('erase_proof', { id: p.id });
-      show('');
-      await load();
-    } catch (e) {
-      fail((e as Error).message);
-    } finally {
-      wait(false);
-    }
+  function eraseProof(p: Person) {
+    ask({
+      title: 'Remove private proof?',
+      detail:
+        'Permanently remove the photo and proof details for ' + p.email + '.',
+      action: 'Remove proof',
+      danger: true,
+      run: async () => {
+        if (!supabase) throw Error('Not connected');
+        const { error } = await supabase.storage
+          .from('proof51')
+          .remove([p.id + '/' + p.code]);
+        if (error) throw error;
+        await portal('erase_proof', { id: p.id });
+        show('');
+        await load();
+      },
+    });
+  }
+  function special(p: Person, freeze = false) {
+    ask({
+      title: freeze ? 'Emergency freeze' : 'Private admin note',
+      detail:
+        p.email +
+        ' · ' +
+        (freeze
+          ? 'Suspend access, clear push devices and require sign-in at the next check. Business records stay intact.'
+          : 'Visible only in the Super Admin activity log. Do not include passwords or PINs.'),
+      action: freeze ? 'Freeze account' : 'Save note',
+      danger: freeze,
+      phrase: freeze ? 'FREEZE' : undefined,
+      input: freeze ? 'Reason visible to the user' : 'Note',
+      run: async (text) => {
+        await deskRPC(freeze ? 'freeze' : 'note', {
+          target: p.id,
+          expected: p.state,
+          text,
+          confirmation: freeze ? 'FREEZE' : undefined,
+        });
+        await load();
+        showToast({
+          message: freeze ? 'Account suspended' : 'Private note saved',
+          tone: 'info',
+        });
+      },
+    });
+  }
+  function reply(x: Entry) {
+    ask({
+      title: 'Reply and resolve',
+      detail:
+        (data?.people.find((p) => p.id === x.who)?.email || 'Support') +
+        ' · ' +
+        x.body,
+      action: 'Send & close',
+      input: 'Your reply',
+      max: 500,
+      run: async (text) => {
+        await deskRPC('reply', { target: x.id, text });
+        await load();
+        showToast({ message: 'Ticket resolved', tone: 'info' });
+      },
+    });
   }
   async function proof(p: Person) {
     if (!supabase) return;
@@ -354,35 +424,21 @@ export function Admin() {
       [4 + i * 32, 68 - (60 * n) / Math.max(people.length, 1)].join(','),
     )
     .join(' ');
-  const activityList = data?.feed.filter((x) => !kind || x.kind === kind) || [];
-  function event(x: Entry) {
-    const owner = people.find((y) => y.id === x.who);
-    return (
-      <section key={x.id} className="box51 sa-log">
-        <h2>
-          {x.kind === 'support' ? <Headphones /> : <History />}
-          {owner?.business || owner?.email || 'Platform'}
-        </h2>
-        <small>
-          {date(x.at)} · {x.kind}
-        </small>
-
-        <p>{x.body}</p>
-        {x.reply ? (
-          <b>{x.reply}</b>
-        ) : x.kind === 'support' ? (
-          <button
-            onClick={() => {
-              const txt = prompt('Reply and close ticket');
-              if (txt) void save('reply', txt, x.id);
-            }}
-          >
-            <Send size={16} /> Reply & close
-          </button>
-        ) : null}
-      </section>
-    );
-  }
+  const timeline = (target?: string) => (
+    <Timeline
+      key={(target || 'all') + kind}
+      target={target}
+      revision={data}
+      initial={kind}
+      people={data?.people || []}
+      reply={reply}
+      visit={(uid) => {
+        const p = people.find((x) => x.id === uid);
+        if (p) move(1, p);
+        else list('deleted');
+      }}
+    />
+  );
   return (
     <Page title="Super Admin" backTo="/more">
       <div className="desk51 sa">
@@ -422,8 +478,39 @@ export function Admin() {
               );
             })}
           </nav>
+          <div className="db-rail">
+            <small>WORK QUEUE</small>
+            <button onClick={() => list('pending')}>
+              <Clock3 size={16} />
+              Approvals<b>{pending.length}</b>
+            </button>
+            <button
+              onClick={() => {
+                move(2);
+                activity('open');
+              }}
+            >
+              <Inbox size={16} />
+              Open tickets<b>{data?.tickets.length || 0}</b>
+            </button>
+            <button onClick={() => list('deleted')}>
+              <Trash2 size={16} />
+              Deleted<b>{deleted.length}</b>
+            </button>
+          </div>
         </aside>
         <div className="sa-main">
+          <div className="db-bar">
+            <div>
+              <small>SAFARBOOK / ADMIN</small>
+              <h1>{person?.business || person?.email || tabs[tab]}</h1>
+            </div>
+            <button disabled={!data || busy} onClick={() => message()}>
+              <Megaphone size={17} />
+              Broadcast
+            </button>
+          </div>
+          {box && <DeskBox request={box} close={() => ask(undefined)} />}
           {msg && <p role="alert">{msg}</p>}
           {!data || !config ? (
             msg ? (
@@ -539,7 +626,12 @@ export function Admin() {
                       <Clock3 />
                       {pending.length} pending
                     </button>
-                    <button onClick={() => move(2)}>
+                    <button
+                      onClick={() => {
+                        move(2);
+                        activity('open');
+                      }}
+                    >
                       <Inbox />
                       {data.tickets.length}{' '}
                       {data.tickets.length === 1 ? 'ticket' : 'tickets'}
@@ -695,26 +787,20 @@ export function Admin() {
                               <b>{p.business || p.name || p.email}</b>
                               <small>{p.email} · Access blocked</small>
                               <button
-                                onClick={async () => {
-                                  if (
-                                    !confirm(
-                                      'Restore ' +
-                                        (p.email || p.id) +
-                                        ' to the blocked list? Access stays blocked until you unblock and approve.',
-                                    )
-                                  )
-                                    return;
-                                  wait(true);
-                                  try {
-                                    await directory('restore', { id: p.id });
-                                    await load();
-                                    list('blocked');
-                                  } catch (e) {
-                                    fail((e as Error).message);
-                                  } finally {
-                                    wait(false);
-                                  }
-                                }}
+                                onClick={() =>
+                                  ask({
+                                    title: 'Restore user?',
+                                    detail:
+                                      (p.email || p.id) +
+                                      ' will return to the blocked list. Review and approve separately to enable access.',
+                                    action: 'Restore',
+                                    run: async () => {
+                                      await directory('restore', { id: p.id });
+                                      await load();
+                                      list('blocked');
+                                    },
+                                  })
+                                }
                               >
                                 <RefreshCw size={17} />
                                 Restore to blocked list
@@ -824,6 +910,25 @@ export function Admin() {
                           <p>Protected administrator</p>
                         ) : (
                           <>
+                            <section className="box51 db-power">
+                              <h2>
+                                <ShieldCheck />
+                                God Mode
+                              </h2>
+                              <p>Super Admin only · {person.email}</p>
+                              <button onClick={() => special(person)}>
+                                <StickyNote size={17} />
+                                Private note
+                              </button>
+                              {!['blocked', 'suspended'].includes(
+                                person.state,
+                              ) && (
+                                <button onClick={() => special(person, true)}>
+                                  <Emergency size={17} />
+                                  Emergency freeze
+                                </button>
+                              )}
+                            </section>
                             <AccessActions
                               key={person.id + person.state}
                               person={person}
@@ -920,46 +1025,10 @@ export function Admin() {
                         )}
                       </div>
                     </div>
-                    {data.feed
-                      .filter((x) => x.who === id)
-                      .slice(0, 12)
-                      .map(event)}
+                    {timeline(person.id)}
                   </>
                 ))}
-              {tab === 2 && (
-                <>
-                  <h2>
-                    <Headphones />
-                    Support · {data.tickets.length} open
-                  </h2>
-                  {data.tickets.map(event)}
-                  {!data.tickets.length && <p>No unresolved tickets.</p>}
-                  <h2>
-                    <Activity />
-                    Recent activity
-                  </h2>
-                  <select
-                    value={kind}
-                    aria-label="Event type"
-                    onChange={(e) => activity(e.target.value)}
-                  >
-                    <option value="">All events</option>
-                    {[
-                      'activity',
-                      'security',
-                      'admin',
-                      'application',
-                      'notice',
-                      'error',
-                      'support',
-                    ].map((k) => (
-                      <option key={k}>{k}</option>
-                    ))}
-                  </select>
-                  {activityList.map(event)}
-                  {!activityList.length && <p>No events yet</p>}
-                </>
-              )}
+              {tab === 2 && timeline()}
               {tab === 3 && (
                 <>
                   <section className="box51">

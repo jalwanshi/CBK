@@ -1,3 +1,4 @@
+import { Inbox } from './AdminDesk';
 import {
   ShieldCheck,
   Clock3,
@@ -953,13 +954,7 @@ function Support() {
         <Icon name="message" />
         {lang === 'hi' ? 'संदेश और सहायता' : 'Inbox & support'}
       </h2>
-      {me.messages.map((x) => (
-        <div key={x.id}>
-          <small>{formatDateTimeIST(x.at)}</small>
-          <p>{x.body}</p>
-          <strong>{x.reply}</strong>
-        </div>
-      ))}
+      <Inbox messages={me.messages} hi={lang === 'hi'} />
       <textarea
         value={value}
         onChange={(e) => set(e.target.value)}
