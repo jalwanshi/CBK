@@ -1,5 +1,5 @@
 import {stopPush} from '../lib/webPush'
-import {setVaultOwner} from '../lib/localVault';
+import {checkReset,setVaultOwner} from '../lib/localVault';
 import {
   createContext,
   useCallback,
@@ -82,6 +82,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setIsFetchingProfile(true);
     setProfileError(null);
     try {
+      if(navigator.onLine){
+        const result=await supabase.rpc('reset_epoch_v8')
+        if(!result.error) await checkReset(userId,result.data)
+      }
       const { data, error } = await supabase
         .from('profiles')
         .select('*')

@@ -105,3 +105,28 @@ export async function invalidateTripReads(owner=scope) {
   tx.onabort=()=>reject(tx.error);
  });
 }
+
+// Scope eviction to this account. Never clear another owner's offline queue.
+export async function clearOwnerVault(owner:string,epoch:string){
+ if(!owner||owner!==scope||!epoch)throw Error('Account changed')
+ const db=await database()
+ await new Promise<void>((resolve,reject)=>{
+  const tx=db.transaction('records','readwrite')
+  const table=tx.objectStore('records')
+  const prefix=owner+'/'
+  table.delete(IDBKeyRange.bound(prefix,prefix+'\uffff'))
+  table.delete('key/'+owner)
+  table.put(epoch,'reset/'+owner)
+  tx.oncomplete=()=>resolve()
+  tx.onabort=()=>reject(tx.error)
+ })
+ for(const prefix of ['sb.setup.v1.','sb.push.opt.v1.'])localStorage.removeItem(prefix+owner)
+ localStorage.removeItem('sb.setup.v1.'+owner+'.browser')
+}
+
+export async function checkReset(owner:string,epoch:unknown){
+ if(typeof epoch!=='string'||!epoch||scope!==owner)return false
+ if(await entry('reset/'+owner)===epoch)return false
+ await clearOwnerVault(owner,epoch)
+ return true
+}

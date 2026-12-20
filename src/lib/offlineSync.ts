@@ -1,4 +1,4 @@
-import { locked, readLocal, storeLocal, vaultOwner } from './localVault';
+import { checkReset, locked, readLocal, storeLocal, vaultOwner } from './localVault';
 import { getDbErrorKind } from './dbErrors';
 import { recordBookingPayment, type RecordPaymentPayload } from './paymentService';
 import { supabase } from './supabase';
@@ -142,6 +142,14 @@ export function syncOfflineQueue(actor?: string | null): Promise<SyncQueueResult
   const owner = vaultOwner();
   return locked('mutations', async () => {
     let queue = await listOfflineQueue();
+    if(queue.length && owner && typeof window!=='undefined' && navigator.onLine && supabase){
+      const result=await supabase.rpc('reset_epoch_v8')
+      if(result.error)throw Error('Check reset status before sync. Install migration 008.')
+      if(await checkReset(owner,result.data)){
+        window.location.reload()
+        throw Error('Account reset. Old queue cleared.')
+      }
+    }
     let syncedCount = 0;
     for (const item of [...queue]) {
       if (!supabase || !owner || vaultOwner() !== owner || !navigator.onLine) break;

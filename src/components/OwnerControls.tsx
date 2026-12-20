@@ -1,3 +1,4 @@
+import {OwnerCleanup} from './OwnerCleanup'
 import { lifecycle } from '../i18n/translations';
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
@@ -23,6 +24,7 @@ type Preview = {
   bills: {
     id: string;
     invoice_kind: string;
+    audit_log?: {action:string}[];
     bill_number: string;
     status: BillStatus;
     total_amount: number;
@@ -77,6 +79,10 @@ function Manage({
       ['confirmed', 'ongoing'].includes(v.booking.status) &&
       !v.booking.actual_return_at,
   );
+  const canPurge = !!v && v.bills.length===1 && !v.payments.length && !v.expenses.length && !v.adjustments.length &&
+    ['confirmed','cancelled'].includes(v.booking.status) && !v.booking.actual_start_at && !v.booking.actual_return_at &&
+    v.bills[0].status==='cancelled' && v.bills[0].invoice_kind==='final' &&
+    v.bills[0].audit_log?.some(x=>x.action==='void_early_invoice')
   const mode = b.archived_at ? 'restore' : 'archive';
   const close = () => {
     if (!lock.current) onClose();
@@ -349,7 +355,8 @@ function Manage({
                     </button>
                   </>
                 )}
-                {early || reviewOnly ? null : v.blocked ? (
+                {canPurge && <OwnerCleanup booking={b.id} onRemoved={()=>onChange('delete')}/>}
+                {early || reviewOnly || canPurge ? null : v.blocked ? (
                   <p role="alert">{s(v.blocked)}</p>
                 ) : !v.fresh ? (
                   <>

@@ -1,3 +1,4 @@
+import {OwnerCleanup} from '../components/OwnerCleanup'
 import {version} from '../../package.json'
 import {PushSettings} from '../components/PushSettings'
 import {ReminderOptions} from '../components/OwnerSession'
@@ -252,6 +253,7 @@ export function SettingsPage() {
 
       <ReminderOptions/>
       <BackupPanel/>
+      <OwnerCleanup/>
       {/* CSV Backup Download */}
       <section
         className="space-y-4 rounded-[var(--card-radius)] border border-[var(--border)] bg-[var(--surface)] p-[var(--card-padding)]"
