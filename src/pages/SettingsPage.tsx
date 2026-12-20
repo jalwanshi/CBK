@@ -1,6 +1,7 @@
-import {PushSettings} from '../components/PushSettings'
-import {ReminderOptions} from '../components/OwnerSession'
-import {BackupPanel} from '../components/BackupPanel';
+import { version } from '../../package.json'
+import { PushSettings } from '../components/PushSettings'
+import { ReminderOptions } from '../components/OwnerSession'
+import { BackupPanel } from '../components/BackupPanel';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { BottomSheet } from '../components/BottomSheet';
@@ -75,7 +76,7 @@ export function SettingsPage() {
   }
 
   async function fetchAndDownloadTable(table: BackupTableName): Promise<number> {
-    if (!supabase||!navigator.onLine) throw new Error('Connect to export fresh records.');
+    if (!supabase || !navigator.onLine) throw new Error('Connect to export fresh records.');
     const { data, error } = await supabase.from(table).select('*');
     if (error) throw new Error(`${table}: ${error.message}`);
     const rows = (data ?? []) as Record<string, unknown>[];
@@ -93,7 +94,7 @@ export function SettingsPage() {
       const count = await fetchAndDownloadTable(table);
       setBackupNotice(
         t.settings.downloadedMessage
-          .replace('{table}', (t.settings.tables as Record<string,string>)[table]??table.replaceAll('_',' '))
+          .replace('{table}', (t.settings.tables as Record<string, string>)[table] ?? table.replaceAll('_', ' '))
           .replace('{count}', String(count)),
       );
     } catch (err) {
@@ -133,6 +134,7 @@ export function SettingsPage() {
 
   return (
     <Page title={t.settings.title} subtitle={t.settings.subtitle} backTo="/more">
+      <div data-testid="background-settings" className="rounded-[var(--card-radius)] border-2 border-[var(--accent)] overflow-hidden"><PushSettings /></div>
       {/* Language & Theme */}
       <section
         className="space-y-3 rounded-[var(--card-radius)] border border-[var(--border)] bg-[var(--surface)] p-[var(--card-padding)]"
@@ -248,8 +250,8 @@ export function SettingsPage() {
         </div>
       </section>
 
-      <PushSettings/><ReminderOptions/>
-      <BackupPanel/>
+      <ReminderOptions />
+      <BackupPanel />
       {/* CSV Backup Download */}
       <section
         className="space-y-4 rounded-[var(--card-radius)] border border-[var(--border)] bg-[var(--surface)] p-[var(--card-padding)]"
@@ -304,7 +306,7 @@ export function SettingsPage() {
               >
                 <div className="min-w-0">
                   <p className="break-words text-sm leading-snug font-semibold text-[var(--text)]">
-                    {(t.settings.tables as Record<string,string>)[table]??table.replaceAll('_',' ')}
+                    {(t.settings.tables as Record<string, string>)[table] ?? table.replaceAll('_', ' ')}
                   </p>
                   <p className="font-mono text-xs text-[var(--text-muted)]">
                     {table}.csv
@@ -357,7 +359,7 @@ export function SettingsPage() {
         </div>
       </section>
 
-      <p className="text-center text-xs opacity-75">SafarBook v0.4.0</p>
+      <p className="text-center text-xs opacity-75">SafarBook v{version}</p>
       {/* Logout */}
       <section
         className="rounded-[var(--card-radius)] border border-[var(--border)] bg-[var(--surface)] p-[var(--card-padding)]"
