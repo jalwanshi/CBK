@@ -127,3 +127,33 @@ export function dailySnapshot() {
     window.dispatchEvent(new Event('safarbook:backup'));
   });
 }
+
+// Remove this booking from on-device daily snapshots without dropping other records.
+export async function redactLocalTrip(owner: string, booking: string) {
+  await locked('backup', async () => {
+    if (vaultOwner() !== owner) throw Error('Account changed');
+    for (const day of await history()) {
+      const snap = await readLocal<Backup>('copy/' + day, owner);
+      if (!snap || snap.owner !== owner) continue;
+      const ids = new Set([booking]);
+      for (const k of [
+        'bills',
+        'expenses',
+        'payments',
+        'booking_vehicles',
+        'invoice_adjustments',
+      ] as const) {
+        snap.tables[k] = snap.tables[k].filter((record) => {
+          if (record.booking_id !== booking) return true;
+          if (typeof record.id === 'string') ids.add(record.id);
+          return false;
+        });
+      }
+      snap.tables.bookings = snap.tables.bookings.filter((record) => record.id !== booking);
+      snap.tables.audit_logs = snap.tables.audit_logs.filter(
+        (record) => !ids.has(String(record.entity_id)),
+      );
+      await storeLocal('copy/' + day, snap, owner);
+    }
+  });
+}

@@ -1,3 +1,4 @@
+import {AdminLink} from '../components/Access';
 import { useState, type ComponentType } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -75,7 +76,7 @@ export function MorePage() {
   }
 
   return (
-    <Page title={t.pages.more.title} subtitle={t.pages.more.subtitle}>
+    <Page title={t.pages.more.title} subtitle={t.pages.more.subtitle}><AdminLink/>
       {/* Business Modules */}
       <section className="space-y-3">
         <h2 className="text-sm font-semibold text-[var(--text-muted)]">

@@ -1,3 +1,4 @@
+import {AccessBanner} from '../components/Access';
 import { lifecycle } from '../i18n/translations';
 import { addDaysYmd, weekdayIndexOfYmd } from '../lib/calendarUtils';
 import { pushReady, syncPush } from '../lib/webPush';
@@ -275,7 +276,7 @@ export function HomePage() {
   );
 
   return (
-    <Page title={t.pages.home.title} actions={topActions} className="flex flex-1 flex-col">
+    <Page title={t.pages.home.title} actions={topActions} className="flex flex-1 flex-col"><AccessBanner/>
       <div
         onTouchStart={(e) => {
           const top = pageLayout?.scrollRef.current?.scrollTop ?? 0;

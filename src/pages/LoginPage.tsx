@@ -59,10 +59,23 @@ export function LoginPage() {
   const logoSrc = isDark ? '/brand/generated/logo-dark.png' : '/brand/generated/logo-light.png';
 
   return (
-    <div data-app-shell className="sb-auth">
+    <div data-app-shell className="sb-auth login51">
       <main data-page-content className="page-scroll-container sb-auth-scroll">
         <div className="sb-layout">
           <div className="sb-art">
+            <div className="tag51">
+              <Icon name="route" />
+              {lang === 'hi'
+                ? 'हर सफ़र आपके साथ'
+                : lang === 'hinglish'
+                  ? 'Har safar, aapke saath'
+                  : 'Your travel workspace'}
+            </div>
+            <div className="track51">
+              <i />
+              <i />
+              <i />
+            </div>
             <m.img
               initial={skipMotion ? false : { opacity: 0.5, y: 7 }}
               animate={{ opacity: 1, y: 0 }}
@@ -74,6 +87,7 @@ export function LoginPage() {
             />
           </div>
           <div className="sb-welcome">
+            <div className="grip51" />
             <div className="sb-login-inner">
               <img src={logoSrc} alt={t.appName} className="sb-logo" />
               <div className="sb-intro">
@@ -125,6 +139,14 @@ export function LoginPage() {
                     {label}
                   </button>
                 ))}
+              </div>
+              <div className="trust51">
+                <Icon name="shield" size={16} />
+                {lang === 'hi'
+                  ? 'सुरक्षित लॉगिन · पंजीकरण मुफ़्त'
+                  : lang === 'hinglish'
+                    ? 'Secure login · Registration free'
+                    : 'Secure sign-in · Free registration'}
               </div>
               <div className="sb-legal">
                 <button onClick={() => setLegalSheet('terms')}>{t.auth.termsLink}</button>

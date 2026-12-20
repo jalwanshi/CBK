@@ -16,12 +16,8 @@ export interface RouteLayoutConfig {
  * Main tabs show BottomNav + FAB. Detail and form screens show a TopBar back button
  * and hide BottomNav + FAB so sticky action bars sit cleanly above the safe area.
  */
-export function resolveRouteLayout(
-  rawPathname: string,
-  t: TranslationBundle,
-): RouteLayoutConfig {
-  const pathname =
-    rawPathname.length > 1 ? rawPathname.replace(/\/+$/, '') : rawPathname || '/';
+export function resolveRouteLayout(rawPathname: string, t: TranslationBundle): RouteLayoutConfig {
+  const pathname = rawPathname.length > 1 ? rawPathname.replace(/\/+$/, '') : rawPathname || '/';
 
   // Dev shell harness (only reachable in dev mode)
   if (pathname === '/dev-shell') {
@@ -96,6 +92,15 @@ export function resolveRouteLayout(
       title: t.bill.billsList.title,
     };
   }
+  if (pathname === '/admin')
+    return {
+      level: 'detail',
+      activeTab: 'more',
+      showBottomNav: false,
+      showFab: false,
+      backTo: '/more',
+      title: 'Super Admin',
+    };
   if (pathname === '/more') {
     return {
       level: 'tab',
@@ -118,9 +123,7 @@ export function resolveRouteLayout(
       title: t.bookings.newTitle,
     };
   }
-  const bookingSubMatch = pathname.match(
-    /^\/bookings\/([^/]+)\/(edit|settle|bill)$/,
-  );
+  const bookingSubMatch = pathname.match(/^\/bookings\/([^/]+)\/(edit|settle|bill)$/);
   if (bookingSubMatch) {
     const [, bookingId, sub] = bookingSubMatch;
     if (sub === 'edit') {

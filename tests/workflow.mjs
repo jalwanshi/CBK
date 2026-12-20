@@ -88,6 +88,9 @@ try {
     vehicles: [car, { ...car, id: 'v2', name: 'Swift', reg_number: 'UP 32 BB 9999' }],
     customers: [customer],
     app_schema_version: 4,
+    receipt_link_v9: 'fixture-link',
+    read_receipt_v9: {...booking, brand:profile.business_name,car:car.name, payments:[],fixed_price:4500},
+    portal_v51: {state:"approved",original:"approved",admin:false,pin:false,disabled:[],messages:[],minimum:0},
     export_owner_v4: {
       profiles: [profile],
       vehicles: [car],
@@ -168,6 +171,9 @@ try {
   assert.equal(input.bookingRow.estimated_km, 250);
   assert.equal(input.bookingRow.pickup, 'Ayodhya');
   assert.equal(invoiceRequests, 0, 'Confirmation must never request an invoice');
+  const url=await p.locator('a[href*="/receipt/fixture-link"]').first().getAttribute('href',{timeout:5000})
+  assert.equal(url,'http://localhost:5191/receipt/fixture-link')
+  assert.ok(decodeURIComponent(await p.locator('a[href*="wa.me"]').first().getAttribute('href')).includes(url))
   const cache = await p.evaluate(async () => {
     const vault = await import('/src/lib/localVault.ts');
     await vault.storeLocal('test', { name: 'Fixture' });
@@ -178,7 +184,9 @@ try {
     return [a, other];
   });
   assert.deepEqual(cache, [{ name: 'Fixture' }, null]);
-  console.log('Booking and account isolation verified');
+  await p.goto(url,{waitUntil:'networkidle'})
+  await p.getByText('Akhilesh Tour & Travels',{exact:true}).waitFor({timeout:5000})
+  console.log('Booking, public receipt, WhatsApp and account isolation verified');
   assert.deepEqual(issues, []);
 } finally {
   await b.close();

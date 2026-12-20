@@ -1,4 +1,5 @@
-import {OwnerSession} from './OwnerSession'
+import { AccessGate } from './Access';
+import { OwnerSession } from './OwnerSession';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { usePreferences } from '../context/PreferencesContext';
@@ -16,9 +17,7 @@ export function FullScreenSplash({ label }: { label?: string }) {
         <div className="h-1.5 w-32 overflow-hidden rounded-full bg-white/15">
           <div className="sb-splash h-full w-1/2 rounded-full bg-[#DDAA45]" />
         </div>
-        {label ? (
-          <p className="text-xs font-medium text-slate-300">{label}</p>
-        ) : null}
+        {label ? <p className="text-xs font-medium text-slate-300">{label}</p> : null}
       </div>
     </div>
   );
@@ -64,17 +63,15 @@ export function RequireAuth() {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
 
-  return <OwnerSession key={session.user.id} />;
+  return (
+    <AccessGate key={session.user.id}>
+      <OwnerSession />
+    </AccessGate>
+  );
 }
 
 export function RequireProfile() {
-  const {
-    profileLoading,
-    profileError,
-    isProfileComplete,
-    refreshProfile,
-    signOut,
-  } = useAuth();
+  const { profileLoading, profileError, isProfileComplete, refreshProfile, signOut } = useAuth();
   const { t } = usePreferences();
 
   if (profileLoading) {

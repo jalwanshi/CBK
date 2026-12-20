@@ -1,3 +1,4 @@
+import {SettingsAccess} from '../components/Access';
 import {OwnerCleanup} from '../components/OwnerCleanup'
 import {version} from '../../package.json'
 import {PushSettings} from '../components/PushSettings'
@@ -134,7 +135,7 @@ export function SettingsPage() {
   }
 
   return (
-    <Page title={t.settings.title} subtitle={t.settings.subtitle} backTo="/more">
+    <Page title={t.settings.title} subtitle={t.settings.subtitle} backTo="/more"><SettingsAccess/>
       <div data-testid="background-settings" className="rounded-[var(--card-radius)] border-2 border-[var(--accent)] overflow-hidden"><PushSettings/></div>
       {/* Language & Theme */}
       <section

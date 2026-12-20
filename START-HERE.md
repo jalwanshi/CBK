@@ -1,37 +1,52 @@
-# SafarBook v0.5.0 · Existing project upgrade
+# SafarBook V5.1 · 0.5.1
 
-1. Sabhi devices par pending offline records sync karein. Backup export kar lein. Purane app ke tabs band karein. Agar pehle se pending settlement hai toh pehle verify karein ki trip start record hua tha.
-2. SafarBook Supabase project ke SQL Editor mein sirf `supabase/migrations/007_trip_lifecycle.sql` ek baar run karein. Ye existing 005 owner controls wale project ke liye hai. Agar 006 push bhi laga hai toh use dobara chalana nahi hai. Purane schema aur migrations repeat na karein. Core version 4 rehna expected hai.
-3. Extracted folder mein package.json ke saath hidden .env.local maujood hai. Node 24 par test kiya hai. Terminal mein chalayein
+Private upgrade for the existing V5 application. No subscriptions or checkout. Read this before earlier setup notes. The live database has not been changed.
+
+## Safe deployment
+
+1. Sync pending offline work on every device and take database, storage and app backups. First try on a staging project with synthetic records. This private ZIP includes the previous four browser configuration values in .env.local. They point to the existing project. Replace them with staging values before trying destructive features. Keep the ZIP private. Never put a service key or reminder secret in VITE variables.
+2. On the old build, sign in with Google as ankitnishad703@gmail.com at least once on the target project. The new migration pins that confirmed Google account's UUID. Never register an alternative admin through the UI. Use Google two-step verification. On a fresh test database run schema.sql and migrations 002 through 009 in order and use the previous client to sign in before 010.
+3. In Supabase SQL Editor run supabase/preflight_051.sql. Check verified_google_admin is true. The standard pgcrypto schema is extensions. If pgcrypto is installed elsewhere, align the crypt and gen_salt schema in 010 with your trusted installation before running. Do not change the identity checks. Confirm projects already on V5 have 006 and 007. Run only missing migrations 008_owner_reset.sql and 009_booking_receipt.sql in sequence from supabase/migrations. If you have a customized 009, compare receipt_links_v9 columns before proceeding.
+4. Run supabase/migrations/010_control.sql once as the database owner. It installs the private sb51 schema, access gates, server-side MPIN verification, private proof51 bucket, admin RPC, receipt checks and revised cleanup. It starts a 7-day grace period for all previously registered non-admin users. It neither resets nor removes existing bookings. Never re-run 008 or 009 after 010. Do not expose the sb51 schema in the Data API. Recheck the preflight query. All boolean values should now be true.
+5. Configure the same allowed Supabase Google redirect URLs for the production origin and the local Vite origin with trailing slash. Use the same browser tab for Google sign-in and callback. This build uses PKCE.
+6. In the extracted folder use Node 24 and run
 
 ```sh
-npm ci && npm run dev
+npm ci
+npm run build
+npm run dev
 ```
 
-4. Settings mein v0.5.0 check karein. Production build ke liye `npm run build`. Vercel par wahi chaar VITE variables rakhein. ZIP private rakhein. .env.local gitignored hai. Isse force-add na karein.
-5. Background reminder rules ke liye linked SafarBook project se function redeploy karein. Existing secrets aur cron ko retain karein. Target project verify karne ke baad hi deploy accept karein.
+7. For broadcasts and approval alerts redeploy the reminders Edge Function after SQL installation. Check your CLI project carefully. The example below targets the existing SafarBook production project. Use your staging reference instead when testing.
 
 ```sh
-npx supabase link --project-ref ashthrbatpswvqldpqmv
 npx supabase functions deploy reminders --no-verify-jwt --use-api --project-ref ashthrbatpswvqldpqmv
 ```
 
-The function checks its existing private reminder key. No private server keys belong in .env.local. Do not regenerate the existing push keys.
+Keep the existing REMINDER_KEY header check, VAPID keys, Vault and cron schedule. Do not create a duplicate cron. The Edge Function accepts POST only with the private scheduler secret. Confirm an enabled test device receives one notification. The SQL migration alone enables the in-app inbox. The reminders function also polls the last hour of notices with per-device deduplication. Delivery depends on permission, provider and device. Do not include sensitive content in broadcasts.
+8. Deploy the frontend with the four existing VITE variables on your host, apply the PWA update, and sign in. Use More → Super Admin. To update GitHub, copy this project into a checkout of your existing repository while preserving its .git directory. Review staged files and keep .env.local excluded. No forced push is needed.
 
-## Purana galat invoice
+## Manual checks
 
-Booking > Manage booking > Review invoices. Check status, amount, references and original records. If the invoice really was issued by mistake, sign in again when asked and reopen the review within ten minutes. Enter the reason and exact invoice number. Tap Void premature invoice only after verifying the original. The invoice remains in history as cancelled. Its public link stops working. No automatic refund, deletion or fare correction happens. Adjusted, replaced or payment-linked invoices require separate review. Never void a genuine invoice simply to remove a booking.
+- Admin account opens the overview. A second account cannot open /admin. Submit a business profile and a masked vehicle photo with the displayed reference or business evidence. Review under Users. The code is an application reference. There is no automatic government verification. Clear reviewed evidence after deciding. A signed image link lasts 60 seconds.
+- Previous users see a verification banner. The deadline is calculated from installation. After expiry they can see existing records and finish an ongoing trip subject to feature restrictions. Use Approve, Ask for changes or Allow 7 days as appropriate. Closed mode restricts new app accounts. It does not disable Google auth registration on Supabase.
+- Defaults are manual review, unrestricted quotas and free access. Account limits count stored vehicles and all bookings including archived. Global and per-user restrictions apply to database writes. Dependent operations can be restricted together. Some UI actions remain visible and show the server denial on submission. Force sign-in blocks previous OAuth sessions on protected business operations. The app checks access periodically, on resume and on reconnect. It does not remotely erase offline data or invalidate every Supabase refresh token.
+- Settings → 4-digit MPIN → Set PIN. Set it within five minutes of Google sign-in. Full reload or five minutes in the background triggers app lock. Five failed PINs cause a 15-minute cooldown. Recovery requires a new Google login. This is an online screen lock. It does not encrypt an existing authenticated session or replace MFA. Offline launch is limited to recently approved non-admin users without MPIN, with cached access up to 24 hours.
+- Use a dummy completed booking. Manage booking → permanent delete → review → Erase booking & history. If asked, sign in again within five minutes in the same tab. Check the exact booking and owner. Confirm the records, wait 20 seconds and type the random phrase within three minutes. The final action is never automatic. A new login from a different account, browser or PWA window cannot resume the same tab's stored intent. Reopen the review manually in that case.
+- This operation removes linked live trip records, payments, expenses, corrections, invoices and matching history. Keep required financial copies. Cross-linked records, pending sync and refund cases can be blocked. Customer and vehicle masters stay. Minimal anti-replay identifiers and security events stay. Exported files, separate storage photos, external copies and other devices' caches may remain. Do not test on genuine financial records.
+- Reset my account retains the login, verification, security settings, support and administrative records. It clears the business profile, business tables and current local vault, then attempts account media removal. A partial media cleanup shows a warning. Recheck the server and another device on a staging account.
+- Review the private proof, accounts, controls, support, usage, login, broadcasts and error events with two test accounts. Admin and some new screens are English-first. The dashboard covers database size, device count, last push acceptance, usage, recent 200 events and 200 open tickets. It is intended for the current small deployment. No provider-wide quota dashboard or general server log ingestion is included.
 
-## Quick checks
+## Local tests
 
-- Confirm a test booking. Print confirmation or share its text without creating an invoice. Payment receipts remain separate.
-- Start the trip, then approve actual return time and final charges. Review the draft and choose Issue invoice. Printing is a separate action. A full payment is not required to issue the invoice.
-- Try a manual total of 250 km plus 5 km repositioning. Editing again should keep 255 km.
-- Check upstream setup with Test push and then refresh status. Check mobile permissions and map access on the intended device.
-- Use Cancel for an unused reservation. Archive is available after cancellation or completion. Archiving does not remove ledger entries.
+```sh
+npm test
+npm run test:db
+node tests/database/control.mjs
+node tests/push.mjs
+npx playwright install chromium
+node tests/admin.mjs
+npm run test:workflow
+```
 
-## Limits and recovery
-
-Older completed trips without actual times or an approved fare may require manual reconciliation before a new invoice can be issued. Previously issued invoices retain their original data. Public links for drafts and premature final invoices stop serving those documents. Review queued items from older clients before retrying. If a validation fails, do not force a status change or delete ledger rows. Keep the backup and check the trip timeline.
-
-For a fresh empty project only, apply schema.sql followed by migrations 002 through 007 in order. See SETUP-PUSH.md for first-time background delivery.
+The browser checks use mocked Supabase responses. PGlite tests use local fixtures with simulated identity claims. Verify production migrations, private storage, OAuth, native iPhone PWA behavior and real push on staging before launch. Restore a verified backup if rollback is needed. Replacing only the frontend does not remove database access rules.

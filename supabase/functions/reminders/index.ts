@@ -62,11 +62,7 @@ async function allRows<T>(path: string): Promise<T[]> {
 }
 
 Deno.serve(async (req: Request) => {
-  if (
-    req.method !== 'POST' ||
-    secret.length < 32 ||
-    req.headers.get('x-reminder-key') !== secret
-  )
+  if (req.method !== 'POST' || secret.length < 32 || req.headers.get('x-reminder-key') !== secret)
     return new Response('Denied', { status: 403 });
   const now = Date.now(),
     ist = new Date(now + 19800000),
@@ -97,6 +93,14 @@ Deno.serve(async (req: Request) => {
       } catch (e) {
         report(e);
       }
+    }
+    type Notice = { id: string; owner: string | null; message: string; review: boolean };
+    let notices: Notice[] = [];
+    try {
+      stage = 'announcements';
+      notices = (await db('rpc/notice_jobs_v51', 'POST', {})) || [];
+    } catch (e) {
+      report(e);
     }
     for (const d of devices) {
       try {
@@ -175,6 +179,21 @@ Deno.serve(async (req: Request) => {
         }
         stage = 'test';
         if (d.test_key && !(await deliver(events(d, [], [], now, false)))) continue;
+        stage = 'announcements';
+        const batch = notices
+          .filter((n) => !n.owner || n.owner === d.owner_id)
+          .map((n) => ({
+            event: 'notice/' + n.id,
+            seconds: 86400,
+            ttl: 3600,
+            message: {
+              title: n.review ? 'Business review' : 'SafarBook update',
+              body: n.message,
+              url: n.review ? '/admin' : '/settings',
+              tag: 'notice/' + n.id,
+            },
+          }));
+        if (batch.length && !(await deliver(batch))) continue;
         stage = 'read';
         const filter =
           'owner_id=eq.' + d.owner_id + '&archived_at=is.null&booking_status=eq.confirmed';

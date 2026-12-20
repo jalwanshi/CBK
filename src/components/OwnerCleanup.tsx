@@ -1,3 +1,5 @@
+import { redactLocalTrip } from '../lib/backup';
+import { rememberReview, useReview, portal } from './Access';
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { usePreferences } from '../context/PreferencesContext';
@@ -16,14 +18,19 @@ type Review = {
   wait: number;
   bill?: string;
 };
-type Props = { booking?: string; onRemoved?: () => void };
+type Props = { resumed?: boolean; booking?: string; onRemoved?: () => void };
 
-export function OwnerCleanup({ booking, onRemoved }: Props) {
+export function OwnerCleanup({ booking, onRemoved, resumed }: Props) {
   const { user, signInWithGoogle, signOut } = useAuth();
   const { lang } = usePreferences();
   const label = (en: string, hi: string, mix: string) =>
     lang === 'hi' ? hi : lang === 'hinglish' ? mix : en;
-  const [open, setOpen] = useState(false),
+  const resetReturn = useReview('reset');
+  const again = booking ? resumed : resetReturn;
+  useEffect(() => {
+    if (again) void submit(false);
+  }, [again]);
+  const [open, setOpen] = useState(!!again),
     [review, setReview] = useState<Review | null>(null),
     [remaining, tick] = useState(0),
     [typed, type] = useState(''),
@@ -33,13 +40,13 @@ export function OwnerCleanup({ booking, onRemoved }: Props) {
     [reauth, verify] = useState(false);
   const lock = useRef(false);
   const title = booking
-    ? label('Erase mistaken booking', 'गलत बुकिंग मिटाएँ', 'Galat booking mitayein')
+    ? label('Erase booking & history', 'बुकिंग और इतिहास मिटाएँ', 'Booking aur history mitayein')
     : label('Reset my account', 'मेरा खाता रीसेट करें', 'Mera account reset karein');
   const warning = booking
     ? label(
-        'Permanently remove this unstarted booking, void invoice and linked activity. Customer and vehicle stay.',
-        'यह बुकिंग, निरस्त बिल और संबंधित इतिहास मिटेंगे। ग्राहक और गाड़ी सुरक्षित रहेंगे।',
-        'Ye booking, void bill aur history mit jayegi. Customer aur car rahenge.',
+        'Erase this trip, payments, invoices, expenses and corrections permanently. Export required records first. Customer and vehicle stay.',
+        'बुकिंग, भुगतान, खर्च, बिल और इतिहास स्थायी रूप से मिटेंगे। पहले बैकअप लें। ग्राहक और गाड़ी सुरक्षित रहेंगे।',
+        'Booking, payments, expenses, invoices aur history permanently mit jayegi. Pehle backup lein. Customer aur car rahenge.',
       )
     : label(
         'All business data including profile, invoices, payments, vehicles, customers, trips and history will be erased. Numbering restarts. Your login stays. Export a backup first and close other devices.',
@@ -102,9 +109,9 @@ export function OwnerCleanup({ booking, onRemoved }: Props) {
             verify(true);
             throw Error(
               label(
-                'Sign in again and reopen this screen within 5 minutes.',
+                'Verify with Google to return to this review.',
                 'दोबारा लॉगिन करें और पाँच मिनट में यह स्क्रीन खोलें।',
-                'Login dobara karke 5 minute ke andar yahan aayein.',
+                'Google se verify karke isi review par lautein.',
               ),
             );
           }
@@ -131,7 +138,9 @@ export function OwnerCleanup({ booking, onRemoved }: Props) {
         }
         if (!data.done) throw Error(uncertain);
         if (booking) {
-          await invalidateTripReads(owner);
+          await Promise.all([invalidateTripReads(owner), redactLocalTrip(owner, booking)]).catch(
+            () => window.alert('Deleted online. Refresh stored copies before going offline.'),
+          );
           onRemoved?.();
           return;
         }
@@ -166,6 +175,12 @@ export function OwnerCleanup({ booking, onRemoved }: Props) {
         window.location.replace('/');
       });
     } catch (e) {
+      if (final)
+        void portal('error', {
+          value: booking
+            ? 'Booking cleanup could not be confirmed'
+            : 'Account reset could not be confirmed',
+        }).catch(() => {});
       setReview(null);
       check(false);
       type('');
@@ -189,7 +204,10 @@ export function OwnerCleanup({ booking, onRemoved }: Props) {
       {reauth ? (
         <button
           className="commit"
-          onClick={() => void signInWithGoogle().catch(() => fail(uncertain))}
+          onClick={() => {
+            if (user) rememberReview(user.id, booking);
+            void signInWithGoogle().catch(() => fail(uncertain));
+          }}
         >
           {label('Sign in again', 'दोबारा लॉगिन', 'Dobara login')}
         </button>
@@ -207,7 +225,7 @@ export function OwnerCleanup({ booking, onRemoved }: Props) {
           <label className="agree">
             <input type="checkbox" checked={ack} onChange={(e) => check(e.target.checked)} />
             {label(
-              'I understand this cannot be undone.',
+              'I can erase these records, have saved any required copies and understand this cannot be undone.',
               'मैं समझता हूँ कि इसे वापस नहीं कर सकते।',
               'Main samajhta hoon ki undo nahi hoga.',
             )}

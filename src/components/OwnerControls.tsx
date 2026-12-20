@@ -1,4 +1,6 @@
-import {OwnerCleanup} from './OwnerCleanup'
+import { redactLocalTrip } from '../lib/backup';
+import { rememberReview, useReview } from './Access';
+import { OwnerCleanup } from './OwnerCleanup';
 import { lifecycle } from '../i18n/translations';
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
@@ -24,7 +26,7 @@ type Preview = {
   bills: {
     id: string;
     invoice_kind: string;
-    audit_log?: {action:string}[];
+    audit_log?: { action: string }[];
     bill_number: string;
     status: BillStatus;
     total_amount: number;
@@ -71,6 +73,10 @@ function Manage({
     panel.current?.closest('.sheet-body')?.scrollTo(0, 0);
     panel.current?.focus({ preventScroll: true });
   }, [stage]);
+  const resume = useReview('trip');
+  useEffect(() => {
+    if (resume) void run('preview');
+  }, [resume]);
   const words = lifecycle(lang);
   const early = v?.bills.find(
     (x) =>
@@ -79,10 +85,19 @@ function Manage({
       ['confirmed', 'ongoing'].includes(v.booking.status) &&
       !v.booking.actual_return_at,
   );
-  const canPurge = !!v && v.bills.length===1 && !v.payments.length && !v.expenses.length && !v.adjustments.length &&
-    ['confirmed','cancelled'].includes(v.booking.status) && !v.booking.actual_start_at && !v.booking.actual_return_at &&
-    v.bills[0].status==='cancelled' && v.bills[0].invoice_kind==='final' &&
-    v.bills[0].audit_log?.some(x=>x.action==='void_early_invoice')
+  const canPurge =
+    v?.booking.status === 'completed' ||
+    (!!v &&
+      v.bills.length === 1 &&
+      !v.payments.length &&
+      !v.expenses.length &&
+      !v.adjustments.length &&
+      ['confirmed', 'cancelled'].includes(v.booking.status) &&
+      !v.booking.actual_start_at &&
+      !v.booking.actual_return_at &&
+      v.bills[0].status === 'cancelled' &&
+      v.bills[0].invoice_kind === 'final' &&
+      v.bills[0].audit_log?.some((x) => x.action === 'void_early_invoice'));
   const mode = b.archived_at ? 'restore' : 'archive';
   const close = () => {
     if (!lock.current) onClose();
@@ -105,6 +120,7 @@ function Manage({
     try {
       if (!supabase || !user || !navigator.onLine) throw new Error(s('unavailable'));
       if (action === 'verify') {
+        rememberReview(user.id, b.id);
         await signInWithGoogle();
         return;
       }
@@ -167,8 +183,8 @@ function Manage({
       } else {
         if (data?.result !== action || data?.id !== b.id) throw new Error(s('uncertain'));
         if (action === 'delete')
-          await invalidateTripReads(user.id).catch(() =>
-            window.dispatchEvent(new Event('safarbook:storage-error')),
+          await Promise.all([invalidateTripReads(user.id), redactLocalTrip(user.id, b.id)]).catch(
+            () => window.dispatchEvent(new Event('safarbook:storage-error')),
           );
         onChange(action);
       }
@@ -355,7 +371,13 @@ function Manage({
                     </button>
                   </>
                 )}
-                {canPurge && <OwnerCleanup booking={b.id} onRemoved={()=>onChange('delete')}/>}
+                {canPurge && (
+                  <OwnerCleanup
+                    resumed={resume}
+                    booking={b.id}
+                    onRemoved={() => onChange('delete')}
+                  />
+                )}
                 {early || reviewOnly || canPurge ? null : v.blocked ? (
                   <p role="alert">{s(v.blocked)}</p>
                 ) : !v.fresh ? (

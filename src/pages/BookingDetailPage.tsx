@@ -108,7 +108,7 @@ export function BookingDetailPage() {
   // Modals & sheets
   const [startModalOpen, setStartModalOpen] = useState(false);
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
-  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(new URLSearchParams(window.location.search).get('review')==='trip');
   const [payModalMode, setPayModalMode] = useState<'collect' | 'booking_fee' | 'refund' | null>(
     null,
   );

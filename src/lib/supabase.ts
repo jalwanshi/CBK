@@ -1,12 +1,8 @@
-import {dataTransport} from './dataTransport';
+import { dataTransport } from './dataTransport';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 export type SupabaseConfigIssue =
-  | 'missing_env'
-  | 'placeholder_env'
-  | 'invalid_url'
-  | 'secret_key_used'
-  | null;
+  'missing_env' | 'placeholder_env' | 'invalid_url' | 'secret_key_used' | null;
 
 const rawUrl = (import.meta.env.VITE_SUPABASE_URL ?? '').trim();
 const rawKey = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? '').trim();
@@ -16,10 +12,13 @@ function detectConfigIssue(): SupabaseConfigIssue {
   if (rawUrl.includes('YOUR-PROJECT') || rawKey.includes('YOUR_KEY')) {
     return 'placeholder_env';
   }
-  if(rawKey.startsWith('eyJ')){
-    try {const body=JSON.parse(atob(rawKey.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')))
-      if(body.role!=='anon')return 'secret_key_used'
-    }catch{return 'secret_key_used'}
+  if (rawKey.startsWith('eyJ')) {
+    try {
+      const body = JSON.parse(atob(rawKey.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+      if (body.role !== 'anon') return 'secret_key_used';
+    } catch {
+      return 'secret_key_used';
+    }
   }
   if (/^sb_secret_/i.test(rawKey)) {
     return 'secret_key_used';
@@ -40,13 +39,12 @@ export const isSupabaseConfigured = supabaseConfigIssue === null;
 
 export const supabase: SupabaseClient | null = isSupabaseConfigured
   ? createClient(rawUrl, rawKey, {
-      global: {fetch:dataTransport},
+      global: { fetch: dataTransport },
       auth: {
         autoRefreshToken: true,
         persistSession: true,
         detectSessionInUrl: true,
-        flowType: 'implicit',
+        flowType: 'pkce',
       },
     })
   : null;
-

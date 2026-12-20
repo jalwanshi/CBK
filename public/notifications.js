@@ -3,7 +3,7 @@ function destination(value) {
     const url = new URL(value || '/', self.location.origin);
     if (
       url.origin === self.location.origin &&
-      /^\/(bookings(\/[\w-]+)?|bills|vehicles|settings|calendar)?$/.test(
+      /^\/(bookings(\/[\w-]+)?|bills|vehicles|settings|calendar|admin)?$/.test(
         url.pathname,
       )
     )

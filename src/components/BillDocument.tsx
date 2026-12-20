@@ -1,3 +1,4 @@
+import { Icon } from './Icon';
 import type { BillCategory } from '../lib/billLinks';
 import { formatTripScheduleSpan } from '../lib/dateRangeIst';
 import type { BookingFinancialSummary, SettlementSummary } from '../lib/fare';
@@ -62,8 +63,7 @@ export function BillDocument({
   const invoiceKind = bill.invoice_kind ?? snapshot.invoice_kind ?? 'final';
   const isBookingFeeInvoice = invoiceKind === 'booking_fee';
 
-  const usingActualKm =
-    snapshot.trip.start_odo != null && snapshot.trip.end_odo != null;
+  const usingActualKm = snapshot.trip.start_odo != null && snapshot.trip.end_odo != null;
   const showKmDetails =
     !isBookingFeeInvoice && (snapshot.trip.fare_type !== 'fixed' || usingActualKm);
 
@@ -73,9 +73,7 @@ export function BillDocument({
         return `${t.bookings.fareTypes.per_km}: ${snapshot.trip.km} km × ${formatINR(snapshot.trip.rate)}/km`;
       case 'base_km':
         return `${t.bookings.fareTypes.base_km}: ${formatINR(snapshot.trip.base_price)}${
-          snapshot.trip.free_km > 0
-            ? ` (${snapshot.trip.free_km} free km)`
-            : ''
+          snapshot.trip.free_km > 0 ? ` (${snapshot.trip.free_km} free km)` : ''
         } + ${snapshot.trip.km} km @ ${formatINR(snapshot.trip.rate)}/km`;
       case 'fixed':
         return `${t.bookings.fareTypes.fixed}`;
@@ -101,15 +99,10 @@ export function BillDocument({
     },
   ].filter((item) => item.amount > 0);
 
-  const bookingFeeAmount = Number(
-    snapshot.amounts.booking_fee ?? snapshot.trip.booking_fee ?? 0,
-  );
+  const bookingFeeAmount = Number(snapshot.amounts.booking_fee ?? snapshot.trip.booking_fee ?? 0);
 
-  const ownerPhones = [snapshot.owner.phone, snapshot.owner.alt_phone]
-    .filter(Boolean)
-    .join(' / ');
-  const ownerAddr =
-    snapshot.owner.address || snapshot.owner.garage_location || null;
+  const ownerPhones = [snapshot.owner.phone, snapshot.owner.alt_phone].filter(Boolean).join(' / ');
+  const ownerAddr = snapshot.owner.address || snapshot.owner.garage_location || null;
 
   const billCategoryLabel = t.bill.billCategories[billCategory];
   const businessInitial = (snapshot.owner.business_name.trim()[0] ?? 'S').toUpperCase();
@@ -136,9 +129,7 @@ export function BillDocument({
   const excessPayment = finance ? finance.excessPayment : 0;
 
   const vehiclesList =
-    snapshot.vehicles && snapshot.vehicles.length > 0
-      ? snapshot.vehicles
-      : [snapshot.vehicle];
+    snapshot.vehicles && snapshot.vehicles.length > 0 ? snapshot.vehicles : [snapshot.vehicle];
 
   const routeString = [
     snapshot.trip.pickup,
@@ -150,7 +141,9 @@ export function BillDocument({
 
   return (
     <article
-      data-paper="invoice" id="bill-sheet"
+      data-release="51"
+      data-paper="invoice"
+      id="bill-sheet"
       className="mx-auto w-full max-w-[210mm] overflow-hidden break-words rounded-2xl border border-slate-300 bg-white text-[#0B1F3A] shadow-md print:max-w-none print:rounded-none print:border-0 print:shadow-none"
     >
       {/* Top Executive Accent Strip */}
@@ -187,9 +180,7 @@ export function BillDocument({
                 {snapshot.owner.business_name}
               </h1>
               {ownerAddr ? (
-                <p className="whitespace-pre-line text-xs text-slate-700">
-                  {ownerAddr}
-                </p>
+                <p className="whitespace-pre-line text-xs text-slate-700">{ownerAddr}</p>
               ) : null}
               {ownerPhones ? (
                 <p className="font-mono text-xs font-medium text-slate-700 tabular-nums">
@@ -213,6 +204,7 @@ export function BillDocument({
           <div className="space-y-1 text-left sm:text-right">
             <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">
               <span className="font-heading text-xs font-extrabold tracking-wider text-[#0B1F3A] uppercase">
+                <Icon name="receipt" size={16} className="inline-block mr-1" />
                 {documentTitle}
               </span>
               <span className="rounded border border-slate-300 px-1.5 py-0.5 text-[10px] font-bold uppercase text-slate-700 print:hidden">
@@ -232,6 +224,7 @@ export function BillDocument({
               {t.bill.billNoLabel}: {bill.bill_number}
             </p>
             <p className="text-xs text-slate-700 tabular-nums">
+              <Icon name="calendar" size={16} className="inline-block mr-1" />
               {t.bill.billDateLabel}: {formatDateDDMMYYYY(bill.bill_date)}
             </p>
             {snapshot.trip.booking_number ? (
@@ -242,9 +235,7 @@ export function BillDocument({
             {snapshot.trip.booking_created_at || snapshot.trip.booking_date ? (
               <p className="text-xs text-slate-600 tabular-nums">
                 {t.bill.bookingDateLabel}:{' '}
-                {formatDateDDMMYYYY(
-                  snapshot.trip.booking_date ?? snapshot.trip.booking_created_at,
-                )}
+                {formatDateDDMMYYYY(snapshot.trip.booking_date ?? snapshot.trip.booking_created_at)}
               </p>
             ) : null}
           </div>
@@ -262,9 +253,7 @@ export function BillDocument({
             {snapshot.customer.phone ? (
               <p className="font-mono text-slate-700 tabular-nums">
                 {snapshot.customer.phone}
-                {snapshot.customer.alternate_phone
-                  ? ` / ${snapshot.customer.alternate_phone}`
-                  : ''}
+                {snapshot.customer.alternate_phone ? ` / ${snapshot.customer.alternate_phone}` : ''}
               </p>
             ) : null}
             {snapshot.customer.address ? (
@@ -294,12 +283,8 @@ export function BillDocument({
                 {t.bill.vehicleTripLabel}
               </h2>
               {vehiclesList.map((v, idx) => (
-                <p
-                  key={`${v.reg_number}-${idx}`}
-                  className="font-heading font-bold text-[#0B1F3A]"
-                >
-                  {v.name} ({v.reg_number}) ·{' '}
-                  {t.vehicles.fuelTypes[v.fuel_type ?? 'diesel']}
+                <p key={`${v.reg_number}-${idx}`} className="font-heading font-bold text-[#0B1F3A]">
+                  {v.name} ({v.reg_number}) · {t.vehicles.fuelTypes[v.fuel_type ?? 'diesel']}
                 </p>
               ))}
               <p className="font-medium text-slate-700">{routeString}</p>
@@ -378,10 +363,7 @@ export function BillDocument({
                       </tr>
 
                       {extraLines.map((ex, i) => (
-                        <tr
-                          key={ex.label}
-                          className={i % 2 === 1 ? 'bg-slate-50/50' : ''}
-                        >
+                        <tr key={ex.label} className={i % 2 === 1 ? 'bg-slate-50/50' : ''}>
                           <td className="px-3 py-1.5 text-slate-700">{ex.label}</td>
                           <td className="px-3 py-1.5 text-right font-medium">
                             {formatINR(ex.amount)}
@@ -495,8 +477,7 @@ export function BillDocument({
                   <li key={p.id} className="flex justify-between gap-2">
                     <span>
                       {p.receipt_number ? `[${p.receipt_number}] ` : ''}
-                      {formatDateDDMMYYYY(p.paid_on)} ·{' '}
-                      {t.bookings.paymentModes[p.mode]}
+                      {formatDateDDMMYYYY(p.paid_on)} · {t.bookings.paymentModes[p.mode]}
                       {p.reference ? ` (${p.reference})` : ''}
                       {p.allocation === 'booking_fee' || p.adjusts_bill === false
                         ? ` — ${t.bill.nonDeductedAdvanceNote}`
@@ -519,9 +500,7 @@ export function BillDocument({
           <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3 tabular-nums">
             {adjustablePaid > 0 ? (
               <div className="flex justify-between text-slate-700">
-                <span>
-                  {t.bill.farePaidLabel}
-                </span>
+                <span>{t.bill.farePaidLabel}</span>
                 <span>{formatINR(adjustablePaid)}</span>
               </div>
             ) : null}
@@ -535,15 +514,11 @@ export function BillDocument({
             ) : null}
             <div className="flex justify-between text-slate-700">
               <span>{t.bookings.paidLabel}</span>
-              <span className="font-semibold text-emerald-700">
-                {formatINR(totalReceived)}
-              </span>
+              <span className="font-semibold text-emerald-700">{formatINR(totalReceived)}</span>
             </div>
             <div className="flex justify-between border-t border-slate-300 pt-1.5 text-sm font-extrabold text-[#0B1F3A]">
               <span>
-                {excessPayment > 0
-                  ? t.bookingV3.statuses.payment.overpaid
-                  : t.bill.amountDueLabel}
+                {excessPayment > 0 ? t.bookingV3.statuses.payment.overpaid : t.bill.amountDueLabel}
               </span>
               <span>
                 {isCancelledBooking
@@ -559,15 +534,11 @@ export function BillDocument({
         </section>
 
         {/* Bank Details, Terms & Notes */}
-        {snapshot.owner.bank_details ||
-        snapshot.owner.bill_terms ||
-        snapshot.trip.note ? (
+        {snapshot.owner.bank_details || snapshot.owner.bill_terms || snapshot.trip.note ? (
           <section className="bill-no-break grid gap-3 border-t border-slate-200 py-3 text-[11px] text-slate-700 sm:grid-cols-2">
             {snapshot.owner.bank_details ? (
               <div>
-                <p className="font-bold text-[#0B1F3A] uppercase">
-                  {t.bill.bankDetailsHeading}
-                </p>
+                <p className="font-bold text-[#0B1F3A] uppercase">{t.bill.bankDetailsHeading}</p>
                 <p className="whitespace-pre-line">{snapshot.owner.bank_details}</p>
               </div>
             ) : null}
@@ -576,12 +547,8 @@ export function BillDocument({
               <div className="space-y-1">
                 {snapshot.owner.bill_terms ? (
                   <div>
-                    <p className="font-bold text-[#0B1F3A] uppercase">
-                      {t.bill.termsHeading}
-                    </p>
-                    <p className="whitespace-pre-line">
-                      {snapshot.owner.bill_terms}
-                    </p>
+                    <p className="font-bold text-[#0B1F3A] uppercase">{t.bill.termsHeading}</p>
+                    <p className="whitespace-pre-line">{snapshot.owner.bill_terms}</p>
                   </div>
                 ) : null}
                 {snapshot.trip.note ? (
@@ -608,8 +575,7 @@ export function BillDocument({
               <div className="space-y-0.5 text-[11px] text-slate-700">
                 <p className="font-bold text-[#0B1F3A]">{t.bill.scanToPay}</p>
                 <p>
-                  {t.bill.upiPayeeLabel}:{' '}
-                  <strong>{snapshot.owner.business_name}</strong>
+                  {t.bill.upiPayeeLabel}: <strong>{snapshot.owner.business_name}</strong>
                 </p>
                 <p className="font-mono">
                   {t.bill.upiIdLabel}: {snapshot.owner.upi_id}
@@ -641,9 +607,7 @@ export function BillDocument({
 
             <div className="min-w-0 text-center">
               <div className="h-14" />
-              <div className="border-t border-slate-400 pt-1">
-                {t.bill.customerSign}
-              </div>
+              <div className="border-t border-slate-400 pt-1">{t.bill.customerSign}</div>
             </div>
           </div>
         </footer>

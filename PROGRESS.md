@@ -91,3 +91,4 @@ Also applied 004 to a separate local fixture created using the original V3 migra
 ## Next verification
 
 Sync the previous installation, back up data, and validate on a staging copy. Test real authentication, vehicle availability, payment reconciliation, receipt sharing and restore using START-HERE.md. Test an installed PWA on the actual phone. No live accounts, deployment settings or remote data were modified.
+V5.1 implements free admin controls, approval, app PIN, resumed owner reviews, verified cleanup, receipt restoration and broadcast dispatch. Read START-HERE.md before applying 010. Staging validation remains.
