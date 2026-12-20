@@ -31,6 +31,7 @@ export function MorePage() {
   const [loggingOut, setLoggingOut] = useState(false);
 
   const manageLinks: ManageLink[] = [
+    {to:"/online",title:"Online bookings",description:"My website, QR and UPI verification",icon:RouteIcon},
     {
       to: '/bills',
       title: t.bill.billsList.title,

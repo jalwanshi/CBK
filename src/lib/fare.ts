@@ -744,3 +744,12 @@ export function deriveOperationalStatus(params: {
 export function separateInvoiceTotal(total:number,fee:number){
   return fromPaise(Math.max(0,toPaise(total)-toPaise(fee)))
 }
+
+// Prices are shown locally and checked again at the point of reservation.
+export function webFare(base:number,rate:number,distance:number,round:boolean){
+ const km=cleanKm(distance*(round?2:1))
+ const variable=fromPaise(Math.round(Math.round(km*10)*toPaise(rate)/10))
+ const paise=toPaise(base)+toPaise(variable)
+ const deposit=Math.round(paise/20)
+ return {km,base,rate,total:fromPaise(paise),advance:fromPaise(deposit),due:fromPaise(paise-deposit)}
+}

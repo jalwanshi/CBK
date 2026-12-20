@@ -598,3 +598,13 @@ describe('SafarBook v3 Centralized Financial & Distance Engine', () => {
     });
   });
 });
+
+import {webFare} from './fare';
+describe('Online advance',()=>{
+ it('uses one base charge and credits the payment only once',()=>{
+  const q=webFare(2000,10,150,true)
+  expect(q).toMatchObject({total:5000,advance:250,due:4750,km:300})
+  expect(webFare(2000,10,150,false)).toMatchObject({total:3500,advance:175,due:3325,km:150})
+  expect(webFare(0,10.01,150.5,false).total).toBe(1506.51)
+ })
+})

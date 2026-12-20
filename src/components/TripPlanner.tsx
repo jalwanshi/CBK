@@ -18,6 +18,7 @@ import {
 import { readLocal, storeLocal, vaultOwner } from '../lib/localVault';
 type Stop = { label: string; point?: Place };
 type Props = {
+  guest?:boolean;
   lang: string;
   labels: string[];
   saved?: TripMap;
@@ -25,6 +26,7 @@ type Props = {
   close: () => void;
 };
 export default function TripPlanner({
+  guest=false,
   lang,
   labels,
   saved,
@@ -185,7 +187,7 @@ export default function TripPlanner({
     const back = () => close();
     window.addEventListener('popstate', back);
     let live = true;
-    for (const [k, fn] of [
+    if(!guest) for (const [k, fn] of [
       ['map-recent', recent],
       ['map-stars', favorites],
     ] as const)
@@ -326,7 +328,7 @@ export default function TripPlanner({
     const list = [...points, ...recents]
       .filter((p, n, a) => a.findIndex((v) => coord(v) === coord(p)) === n)
       .slice(0, 10);
-    void storeLocal('map-recent', list, owner).catch(() => {});
+    if(!guest) void storeLocal('map-recent', list, owner).catch(() => {});
     onApply({ points, meters: preview.meters, seconds: preview.seconds });
   }
   function star() {
@@ -335,7 +337,7 @@ export default function TripPlanner({
       ? stars.filter((p) => coord(p) !== coord(point))
       : [point, ...stars].slice(0, 20);
     favorites(list);
-    void storeLocal('map-stars', list, owner).catch(() => msg(t.fail));
+    if(!guest) void storeLocal('map-stars', list, owner).catch(() => msg(t.fail));
   }
   const savedPoints = [
     ...stars,

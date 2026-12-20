@@ -83,6 +83,8 @@ function ProfileRoute() {
 }
 
 const Admin = lazy(() => import('./pages/Admin').then((m) => ({ default: m.Admin })));
+const Connect = lazy(()=>import("./pages/Connect"));
+const ConnectDesk = lazy(()=>import("./pages/ConnectDesk"));
 export function App() {
   return (
     <PreferencesProvider>
@@ -94,6 +96,7 @@ export function App() {
               <Suspense fallback={<FullScreenSplash />}>
                 <Routes>
                   <Route path="/public-bill/:billId" element={<PublicBillPage />} />
+                  <Route path="/book/:slug" element={<Connect />} />
                   <Route path="/receipt/:token" element={<BookingReceiptPage />} />
                   <Route element={<PublicOnlyRoute />}>
                     <Route path="/login" element={<LoginPage />} />
@@ -115,6 +118,7 @@ export function App() {
                         <Route path="/bills" element={<BillsPage />} />
                         <Route path="/bills/:billId" element={<BillPage />} />
                         <Route path="/more" element={<MorePage />} />
+                        <Route path="/online" element={<ConnectDesk />} />
                         <Route path="/accounts" element={<AccountsPage />} />
                         <Route path="/vehicles" element={<VehiclesPage />} />
                         <Route path="/customers" element={<CustomersPage />} />

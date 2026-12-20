@@ -51,6 +51,7 @@ export function resolveRouteLayout(rawPathname: string, t: TranslationBundle): R
     };
   }
 
+  if(pathname==="/online")return {level:"detail",activeTab:"more",showBottomNav:false,showFab:false,backTo:"/more",title:"Online bookings"};
   // Main 5 Tabs
   if (pathname === '/') {
     return {

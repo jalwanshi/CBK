@@ -1,0 +1,374 @@
+.cx {
+  color: var(--text);
+  font: 500 14px/1.55 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.cx * {
+  min-width: 0;
+  box-sizing: border-box;
+}
+.cxPublic {
+  height: 100dvh;
+  background: var(--bg);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: max(12px, env(safe-area-inset-top)) 14px
+    max(24px, env(safe-area-inset-bottom));
+}
+.cxWrap,
+.cxDesk {
+  max-width: 1080px;
+  margin: auto;
+}
+.cx header,
+.cx strong,
+.cx p,
+.cx button,
+.cx a,
+.cxCheck,
+.cxGold,
+.cxTabs {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.cx header {
+  padding: 6px 2px 18px;
+  gap: 12px;
+}
+.cx header a {
+  margin-left: auto;
+  flex-shrink: 0;
+  padding: 0;
+  width: 46px;
+  border-radius: var(--radius-pill);
+}
+.cx h1,
+.cx h2 {
+  font: 800 clamp(18px, 4vw, 23px)/1.24 var(--font-heading, var(--font-sans));
+  letter-spacing: -0.035em;
+  margin: 0;
+}
+.cx .cxMark {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  background: var(--on-accent);
+  color: var(--accent-hover);
+  border-radius: var(--radius-lg);
+  width: 48px;
+  height: 48px;
+  font-size: 19px;
+  font-weight: 800;
+}
+.cx small,
+.cx p {
+  font-size: 13px;
+  color: var(--text-muted);
+  white-space: pre-line;
+  margin: 0;
+}
+.cx nav {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  text-align: center;
+  margin-bottom: 16px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+.cx nav span {
+  border-top: 4px solid var(--border-strong);
+  padding-top: 6px;
+}
+.cx nav .filled {
+  border-color: var(--accent);
+  color: var(--text);
+  font-weight: 800;
+}
+.cx article,
+.cxBox,
+.cxDesk aside {
+  background: var(--surface);
+  padding: clamp(14px, 4vw, 26px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-sm);
+}
+.cxBox {
+  max-width: 440px;
+  margin: 15dvh auto;
+}
+.cx article,
+.cxBox,
+.cx form,
+.cxLayout,
+.cxDesk,
+.cx aside,
+.cxCards,
+.cxCar,
+.cxCost,
+.cxTrip,
+.cxPair,
+.cxQR {
+  display: grid;
+  align-content: start;
+  gap: 15px;
+}
+.cx article {
+  animation: cxIn 0.2s ease-out;
+}
+@keyframes cxIn {
+  from {
+    transform: translateY(6px);
+    opacity: 0;
+  }
+}
+.cxScene {
+  position: relative;
+  isolation: isolate;
+  background: var(--on-accent);
+  color: var(--text-inverse);
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  padding: 20px;
+  min-height: 120px;
+  display: grid;
+  align-content: center;
+  gap: 6px;
+}
+.cxScene small {
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  color: var(--accent-hover);
+  font-weight: 800;
+}
+.cxScene h2 {
+  max-width: 54%;
+  font-size: clamp(21px, 5vw, 30px);
+  color: var(--on-success);
+}
+.cxScene img {
+  position: absolute;
+  right: -8%;
+  bottom: -4%;
+  width: 61%;
+  height: 100%;
+  object-fit: contain;
+  object-position: bottom;
+  z-index: -1;
+}
+.cxPublic aside > :is(p, small) {
+  display: none;
+}
+.cx button,
+.cx a {
+  justify-content: center;
+  text-decoration: none;
+  background: var(--surface);
+  color: var(--text);
+  padding: 10px 13px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  min-height: 46px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 750;
+  touch-action: manipulation;
+  transition: transform 0.15s;
+}
+.cx :is(button, a):active {
+  transform: scale(0.98);
+}
+.cx button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.cx .cxText {
+  justify-self: start;
+  border: 0;
+  padding: 0;
+}
+.cx .cxAction {
+  background: var(--accent-hover);
+  color: var(--on-accent);
+  border: 0;
+  min-height: 50px;
+}
+.cxTabs {
+  background: var(--surface-sunken);
+  padding: 4px;
+  gap: 3px;
+  border-radius: var(--radius-lg);
+}
+.cxTabs button {
+  flex: 1;
+  padding: 6px;
+  background: transparent;
+  border: 0;
+  font-size: 13px;
+}
+.cxTabs button[aria-pressed='true'] {
+  background: var(--on-accent);
+  color: var(--on-success);
+  box-shadow: var(--shadow-sm);
+}
+.cx label {
+  font-size: 13px;
+  font-weight: 700;
+}
+.cx :is(input:not([type='checkbox']), select, textarea) {
+  display: block;
+  max-width: 100%;
+  width: 100%;
+  font: 500 16px/1.4 var(--font-sans);
+  color: var(--text);
+  background: var(--surface);
+  margin-top: 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 11px;
+  min-height: 48px;
+}
+.cx :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.cx input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+}
+.cxCheck {
+  min-height: 44px;
+}
+.cxCost,
+.cxTrip,
+.cxCar {
+  background: var(--surface-sunken);
+  border-radius: var(--radius-lg);
+  padding: 14px;
+  gap: 10px;
+}
+.cxCar .cxCost {
+  padding: 0;
+}
+.cxCost div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+.cxCost div:nth-of-type(4) {
+  border-top: 1px dashed var(--border-strong);
+  padding-top: 10px;
+  font-size: 16px;
+  font-weight: 750;
+}
+.cx .cxGold {
+  background: var(--accent-soft);
+  padding: 10px;
+  font-weight: 800;
+  border-radius: var(--radius-sm);
+}
+.cx .cxQR {
+  justify-items: center;
+}
+.cxQR img {
+  width: min(100%, 220px);
+  border-radius: var(--radius-md);
+}
+.cx [role='alert'],
+.cx [role='status'] {
+  padding: 12px;
+  background: var(--warning-soft);
+  color: var(--text);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-sm);
+}
+.cxDesk [role='alert'],
+.cxDesk [role='status'] {
+  position: sticky;
+  bottom: 10px;
+  z-index: 1;
+}
+.cx summary {
+  cursor: pointer;
+  padding: 12px 0;
+}
+.cxRoute {
+  display: grid;
+  grid-template-columns: 1fr 1fr 72px 44px;
+  align-items: end;
+  gap: 5px;
+}
+.cx footer {
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 12px;
+  padding: 24px;
+}
+.cx footer b {
+  color: var(--text);
+  font-size: 15px;
+}
+.cx footer span {
+  color: var(--accent);
+}
+@media (max-width: 480px) {
+  .cxRoute {
+    grid-template-columns: 1fr 1fr;
+  }
+  .cxTabs button {
+    font-size: 12px;
+  }
+  .cxPublic .cxWrap:has(nav span:nth-child(n + 2)[aria-current='step']) aside {
+    display: none;
+  }
+}
+@media (min-width: 540px) {
+  .cxPair {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (min-width: 820px) {
+  .cxPublic {
+    padding: 40px;
+  }
+  .cx nav {
+    font-size: 13px;
+    margin: 12px 0 26px;
+  }
+  .cxLayout {
+    grid-template-columns: minmax(260px, 2fr) minmax(405px, 3fr);
+    gap: 24px;
+  }
+  .cxScene {
+    min-height: 348px;
+    align-content: start;
+    padding: 32px;
+  }
+  .cxScene img {
+    width: 100%;
+    height: 73%;
+    right: -4%;
+  }
+  .cxScene h2 {
+    max-width: 100%;
+  }
+  .cxPublic aside > :is(p, small) {
+    display: flex;
+  }
+  .cxCards {
+    grid-template-columns: repeat(auto-fit, minmax(335px, 1fr));
+    align-items: start;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cx * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

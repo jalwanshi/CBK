@@ -43,7 +43,10 @@ async function db(path: string, method = 'GET', body?: unknown) {
       .catch(() => null);
     const table = path.split('?')[0];
     throw new SafeError(
-      table + '_' + r.status + (/^(PGRST[0-9]{3}|[0-9A-Z]{5})$/.test(code) ? '_' + code : ''),
+      table +
+        '_' +
+        r.status +
+        (/^(PGRST[0-9]{3}|[0-9A-Z]{5})$/.test(code) ? '_' + code : ''),
     );
   }
   const t = await r.text();
@@ -54,7 +57,9 @@ async function allRows<T>(path: string): Promise<T[]> {
   const result: T[] = [];
   const limit = 500;
   for (let offset = 0; ; offset += limit) {
-    const page = await db(path + '&order=id&limit=' + limit + '&offset=' + offset);
+    const page = await db(
+      path + '&order=id&limit=' + limit + '&offset=' + offset,
+    );
     if (!Array.isArray(page)) throw new SafeError('invalid_rows');
     result.push(...page);
     if (page.length < limit) return result;
@@ -62,7 +67,11 @@ async function allRows<T>(path: string): Promise<T[]> {
 }
 
 Deno.serve(async (req: Request) => {
-  if (req.method !== 'POST' || secret.length < 32 || req.headers.get('x-reminder-key') !== secret)
+  if (
+    req.method !== 'POST' ||
+    secret.length < 32 ||
+    req.headers.get('x-reminder-key') !== secret
+  )
     return new Response('Denied', { status: 403 });
   const now = Date.now(),
     ist = new Date(now + 19800000),
@@ -89,16 +98,26 @@ Deno.serve(async (req: Request) => {
     if (daily) {
       stage = 'cleanup';
       try {
-        await db('push_receipts?until_at=lt.' + new Date(now).toISOString(), 'DELETE');
+        await db(
+          'push_receipts?until_at=lt.' + new Date(now).toISOString(),
+          'DELETE',
+        );
       } catch (e) {
         report(e);
       }
     }
-    type Notice = { id: string; owner: string | null; message: string; review: boolean };
+    type Notice = {
+      online?: boolean;
+      id: string;
+      owner: string | null;
+      message: string;
+      review: boolean;
+    };
     let notices: Notice[] = [];
     try {
       stage = 'announcements';
       notices = (await db('rpc/notice_jobs_v51', 'POST', {})) || [];
+      notices.push(...((await db('rpc/connect_notices', 'POST', {})) || []));
     } catch (e) {
       report(e);
     }
@@ -153,10 +172,14 @@ Deno.serve(async (req: Request) => {
               stage = 'save';
               sent++;
               const test = item.event.startsWith('test/');
-              await db(device + (test ? '&test_key=eq.' + d.test_key : ''), 'PATCH', {
-                last_ok: new Date().toISOString(),
-                ...(test ? { test_key: null } : {}),
-              });
+              await db(
+                device + (test ? '&test_key=eq.' + d.test_key : ''),
+                'PATCH',
+                {
+                  last_ok: new Date().toISOString(),
+                  ...(test ? { test_key: null } : {}),
+                },
+              );
             } catch (e) {
               report(e);
               if (claimed && !accepted) {
@@ -178,7 +201,8 @@ Deno.serve(async (req: Request) => {
           return true;
         }
         stage = 'test';
-        if (d.test_key && !(await deliver(events(d, [], [], now, false)))) continue;
+        if (d.test_key && !(await deliver(events(d, [], [], now, false))))
+          continue;
         stage = 'announcements';
         const batch = notices
           .filter((n) => !n.owner || n.owner === d.owner_id)
@@ -187,16 +211,22 @@ Deno.serve(async (req: Request) => {
             seconds: 86400,
             ttl: 3600,
             message: {
-              title: n.review ? 'Business review' : 'SafarBook update',
+              title: n.online
+                ? 'Verify online booking'
+                : n.review
+                  ? 'Business review'
+                  : 'SafarBook update',
               body: n.message,
-              url: n.review ? '/admin' : '/settings',
+              url: n.online ? '/online' : n.review ? '/admin' : '/settings',
               tag: 'notice/' + n.id,
             },
           }));
         if (batch.length && !(await deliver(batch))) continue;
         stage = 'read';
         const filter =
-          'owner_id=eq.' + d.owner_id + '&archived_at=is.null&booking_status=eq.confirmed';
+          'owner_id=eq.' +
+          d.owner_id +
+          '&archived_at=is.null&booking_status=eq.confirmed';
         const path = daily
           ? 'bookings?select=*,payments(*)&' + filter
           : 'bookings?select=id,owner_id,start_at,status,booking_status,journey_status,archived_at&' +
@@ -213,7 +243,9 @@ Deno.serve(async (req: Request) => {
             )
           : [];
         stage = 'events';
-        await deliver(events({ ...d, test_key: null }, trips, vehicles, now, daily));
+        await deliver(
+          events({ ...d, test_key: null }, trips, vehicles, now, daily),
+        );
       } catch (e) {
         report(e);
       }

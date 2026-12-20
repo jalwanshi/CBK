@@ -367,7 +367,19 @@ export function BillDocument({
                     <tr>
                       <td>
                         <span>{t.bill.fareLineLabel}</span>
-                        <span>{fareFormulaText}</span>
+                        <span>
+                          {fareFormulaText}
+                          {snapshot.trip.fare_type === 'base_km' &&
+                            snapshot.trip.journey_type !== 'local' && (
+                              <small className="block">
+                                {snapshot.trip.trip_type === 'round_trip'
+                                  ? 'Round trip'
+                                  : 'One way'}{' '}
+                                · Estimated {snapshot.trip.estimated_km} km ·
+                                Billed {snapshot.trip.km} km
+                              </small>
+                            )}
+                        </span>
                       </td>
                       <td>{formatINR(snapshot.amounts.fare)}</td>
                     </tr>
@@ -470,7 +482,11 @@ export function BillDocument({
                       {p.receipt_number ? `[${p.receipt_number}] ` : ''}
                       {formatDateDDMMYYYY(p.paid_on)} ·{' '}
                       {t.bookings.paymentModes[p.mode]}
-                      {p.reference ? ` (${p.reference})` : ''}
+                      {p.reference
+                        ? p.mode === 'upi' && /^\d{12}$/.test(p.reference)
+                          ? ' · UTR ••••' + p.reference.slice(-4)
+                          : ' (' + p.reference + ')'
+                        : ''}
                       {p.allocation === 'booking_fee' ||
                       p.adjusts_bill === false
                         ? ` — ${t.bill.nonDeductedAdvanceNote}`

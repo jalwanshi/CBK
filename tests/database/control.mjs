@@ -208,6 +208,7 @@ create or replace function auth.uid() returns uuid language sql as $$select coal
     '008_owner_reset',
     '009_booking_receipt',
     '010_control',
+    '011_admin_directory','012_admin_activity','013_connect',
   ]) {
     step = n;
     await db.exec(fs.readFileSync('supabase/migrations/' + n + '.sql', 'utf8'));
@@ -216,6 +217,7 @@ create or replace function auth.uid() returns uuid language sql as $$select coal
   const portal = async (op, args = {}) => (await one('select portal_v51($1,$2) x', [op, args])).x;
   assert.equal((await portal('me')).admin, true);
   assert.equal((await portal('dashboard')).people.length, 1);
+  if(process.env.CONNECT_TEST) await (await import('./connect.mjs')).testConnect(db,one,assert);
   assert.equal(await portal('change_pin', { value: '3579' }), true);
   assert.equal((await portal('pin', { value: '0000' })).locked, false);
   assert.equal(await portal('pin', { value: '3579' }), true);
