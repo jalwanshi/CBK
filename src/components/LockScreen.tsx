@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Delete,
+  Sun,
+  Moon,
   LockKeyhole,
   LogOut,
   ShieldCheck,
@@ -22,11 +24,12 @@ export function pinHint(uid: string, enabled?: boolean) {
   }
 }
 function Mark() {
+  const { theme } = usePreferences();
   return (
     <img
       className="sb-lock-brand"
       alt="SafarBook"
-      src="/brand/generated/logo-dark.png"
+      src={`/brand/generated/logo-${theme}.png`}
       width="180"
       height="40"
     />
@@ -56,7 +59,7 @@ export function LockScreen({
   onUnlock: () => void;
 }) {
   const { user, signInWithGoogle, signOut } = useAuth();
-  const { lang } = usePreferences();
+  const { lang, theme, setTheme } = usePreferences();
   const hi = lang === 'hi';
   const [value, set] = useState(''),
     [error, fail] = useState(''),
@@ -153,7 +156,17 @@ export function LockScreen({
   return (
     <main className="sb-vault">
       <section className="sb-keybox">
-        <Mark />
+        <div className="sb-lock-top">
+          <Mark />
+          <button
+            type="button"
+            className="sb-mode"
+            aria-label={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+          >
+            {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
+          </button>
+        </div>
         <div className="sb-seal">
           <LockKeyhole size={28} strokeWidth={1.7} />
           <ShieldCheck size={20} />

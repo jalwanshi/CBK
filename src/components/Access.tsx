@@ -1,3 +1,22 @@
+import {
+  ShieldCheck,
+  Clock3,
+  FileCheck2,
+  Camera,
+  ImagePlus,
+  RefreshCw,
+  ChevronRight,
+  Check,
+  LockKeyhole,
+  UserRoundPen,
+  Info,
+  MessageCircle,
+  LogOut,
+  ArrowRight,
+  CircleCheck,
+  ClipboardList,
+} from 'lucide-react';
+import './verification.css';
 import { LockScreen, Launch, pinHint } from './LockScreen';
 import {
   createContext,
@@ -248,6 +267,7 @@ export function AccessGate({ children }: { children: ReactNode }) {
   const [me, set] = useState<Access>(),
     [err, error] = useState(''),
     [open, unlock] = useState(false);
+  const [checked, stamp] = useState(0);
   const refresh = useCallback(async () => {
     try {
       let data: Access;
@@ -298,6 +318,7 @@ export function AccessGate({ children }: { children: ReactNode }) {
         ).catch(() => {});
       }
       set(data);
+      if (navigator.onLine) stamp(Date.now());
       error('');
     } catch (e) {
       error((e as Error).message);
@@ -422,11 +443,7 @@ export function AccessGate({ children }: { children: ReactNode }) {
       !['approved', 'grace', 'readonly'].includes(me.state) ||
       loc.pathname === '/verification'
     )
-      content = (
-        <Frame>
-          <Verification />
-        </Frame>
-      );
+      content = <Verification checked={checked} failed={!!err} />;
   }
   return (
     <Ctx.Provider value={{ me, refresh, lock: () => unlock(false) }}>
@@ -434,14 +451,56 @@ export function AccessGate({ children }: { children: ReactNode }) {
     </Ctx.Provider>
   );
 }
-function Verification() {
+function Verification({
+  checked,
+  failed,
+}: {
+  checked: number;
+  failed: boolean;
+}) {
   const { me, refresh } = useAccess();
-  const { user } = useAuth();
+  const { user, signOut } = useAuth();
+  const { lang, setLang, theme } = usePreferences();
+  const t = (en: string, hi: string, hg: string) =>
+    lang === 'hi' ? hi : lang === 'hinglish' ? hg : en;
   const [kind, select] = useState('Vehicle owner'),
     [value, set] = useState(''),
     [file, pick] = useState<File>(),
     [err, msg] = useState(''),
-    [busy, wait] = useState(false);
+    [busy, wait] = useState(false),
+    [checking, spin] = useState(false),
+    [sent, submitted] = useState(false),
+    [preview, display] = useState('');
+  const invalid = t(
+    'Choose a JPG, PNG or WebP up to 3 MB.',
+    '3 MB तक की JPG, PNG या WebP फोटो चुनें।',
+    '3 MB tak ki JPG, PNG ya WebP photo chunein.',
+  );
+  const photoCode = me.code.slice(0, 8).toUpperCase();
+  const pending = me.original === 'pending' || (sent && failed);
+  const approved = me.original === 'approved';
+  const correction = me.original === 'correction';
+  const rejected = me.original === 'rejected';
+  const form = !pending && ['new', 'grace', 'correction'].includes(me.original);
+  const canEnter = ['grace', 'approved', 'readonly'].includes(me.state);
+  useEffect(() => {
+    if (!file) {
+      display('');
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    display(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+  async function check() {
+    if (checking || busy) return;
+    spin(true);
+    try {
+      await refresh();
+    } finally {
+      spin(false);
+    }
+  }
   async function apply() {
     if (!supabase || !user || !file || busy) return;
     wait(true);
@@ -451,7 +510,7 @@ function Verification() {
         file.size > 3145728 ||
         !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)
       )
-        throw Error('JPG, PNG or WebP under 3 MB required');
+        throw Error(invalid);
       const b = supabase.storage.from('proof51'),
         path = user.id + '/' + me.code;
       const compressed = await compressImageFile(file, {
@@ -471,7 +530,9 @@ function Verification() {
         const second = await upload();
         if (second.error) throw second.error;
       }
-      await portal('apply', { value, kind });
+      await portal('apply', { value: value.trim(), kind });
+      submitted(true);
+      pick(undefined);
       await refresh();
     } catch (e) {
       msg((e as Error).message);
@@ -479,81 +540,410 @@ function Verification() {
       wait(false);
     }
   }
-  const pending = me.original === 'pending';
+  const title = approved
+    ? t('Business approved', 'व्यवसाय स्वीकृत', 'Business approved')
+    : pending
+      ? t('Under review', 'जाँच जारी है', 'Review chal raha hai')
+      : correction
+        ? t('Changes requested', 'सुधार ज़रूरी है', 'Sudhaar zaroori hai')
+        : rejected
+          ? t('Application declined', 'आवेदन अस्वीकृत', 'Application reject hui')
+          : form
+            ? t(
+                'Verify your business',
+                'व्यवसाय सत्यापन',
+                'Business verify karein',
+              )
+            : t(
+                'Read-only access',
+                'केवल देखने की अनुमति',
+                'Sirf dekhne ki permission',
+              );
+  const types = [
+    'Vehicle owner',
+    'Owner driver',
+    'Fleet',
+    'Travel agency',
+    'Booking agent',
+    'Wedding contractor',
+  ];
   return (
-    <>
-      <section className="box51">
-        <h2>
-          <Icon name="shield" />
-          {pending ? 'Under review' : 'Business verification'}
-        </h2>
-        <p>
-          SB · {me.code.slice(0, 8).toUpperCase()} · {me.original}
-        </p>
-        {me.note && <strong>{me.note}</strong>}
-        {['new', 'grace', 'correction'].includes(me.original) && (
+    <main className="desk51 frame51 vf">
+      <div>
+        <header>
+          <img
+            src={'/brand/generated/logo-' + theme + '.png'}
+            alt="SafarBook"
+            width="146"
+          />
+          <select
+            aria-label="Language"
+            value={lang}
+            onChange={(e) => setLang(e.target.value as typeof lang)}
+          >
+            <option value="en">English</option>
+            <option value="hi">हिन्दी</option>
+            <option value="hinglish">Hinglish</option>
+          </select>
+        </header>
+        <section className="vf-head">
+          <span>
+            {pending ? (
+              <Clock3 />
+            ) : approved ? (
+              <CircleCheck />
+            ) : (
+              <ShieldCheck />
+            )}
+            SafarBook · {t('Verification', 'सत्यापन', 'Verification')}
+          </span>
+          <h1>{title}</h1>
+          <p>
+            {pending
+              ? t(
+                  'We received your proof. An admin will review it. No need to submit again.',
+                  'आपका प्रमाण मिल गया है। एडमिन इसे जाँचेंगे। दोबारा भेजने की ज़रूरत नहीं है।',
+                  'Proof mil gaya hai. Admin check karenge. Dobara submit karne ki zaroorat nahi hai.',
+                )
+              : approved
+                ? t(
+                    'Your account is ready to use.',
+                    'आपका खाता तैयार है।',
+                    'Ab aap app use kar sakte hain.',
+                  )
+                : rejected
+                  ? t(
+                      'Read the feedback below. Contact support if you need help.',
+                      'नीचे कारण देखें। सहायता के लिए संदेश भेजें।',
+                      'Neeche reason dekhein. Help ke liye support ko message karein.',
+                    )
+                  : correction
+                    ? t(
+                        'Update your details and submit a new photo.',
+                        'जानकारी सुधारकर नई फोटो भेजें।',
+                        'Details sahi karke nayi photo bhejein.',
+                      )
+                    : form
+                      ? t(
+                          'Tell us how you take bookings and share one photo for review.',
+                          'बताएँ कि आप बुकिंग कैसे लेते हैं और जाँच के लिए एक फोटो भेजें।',
+                          'Aap bookings kaise lete hain batayein aur ek photo bhejein.',
+                        )
+                      : t(
+                          'Contact support to request full access.',
+                          'पूरी पहुँच के लिए सहायता लें।',
+                          'Full access ke liye support se baat karein.',
+                        )}
+          </p>
+        </section>
+        {me.note && (
+          <article className="vf-note">
+            <b>{t('Admin feedback', 'एडमिन का संदेश', 'Admin ka message')}</b>
+            <p>{me.note}</p>
+          </article>
+        )}
+        {me.state === 'grace' && me.deadline && (
+          <p className="vf-note">
+            {t(
+              'Temporary access until',
+              'अस्थायी पहुँच की सीमा',
+              'Temporary access tak',
+            )}{' '}
+            · {formatDateTimeIST(me.deadline)}
+          </p>
+        )}
+        {me.state === 'readonly' && (pending || form) && (
+          <p className="vf-note">
+            {t(
+              'You can view your records but cannot edit them.',
+              'आप रिकॉर्ड देख सकते हैं, बदल नहीं सकते।',
+              'Abhi records sirf dekh sakte hain.',
+            )}
+          </p>
+        )}
+        {form ? (
           <form
             onSubmit={(e) => {
               e.preventDefault();
+              if (value.trim().length < 5) {
+                msg(
+                  t(
+                    'Enter at least 5 characters.',
+                    'कम से कम 5 अक्षर लिखें।',
+                    'Kam se kam 5 characters likhein.',
+                  ),
+                );
+                return;
+              }
               void apply();
             }}
           >
-            <select
-              aria-label="Business type"
-              value={kind}
-              onChange={(e) => select(e.target.value)}
-            >
-              {[
-                'Vehicle owner',
-                'Owner driver',
-                'Fleet',
-                'Travel agency',
-                'Booking agent',
-                'Wedding contractor',
-              ].map((x) => (
-                <option key={x}>{x}</option>
-              ))}
-            </select>
-            <textarea
-              placeholder="Service city, vehicle model or agency details"
-              required
-              minLength={5}
-              maxLength={450}
-              value={value}
-              onChange={(e) => set(e.target.value)}
-            />
-            <p>
-              Upload a vehicle photo with the code above on paper, or business
-              proof. Mask personal numbers, addresses and customer details. A
-              photo alone cannot prove ownership.
-            </p>
-            <input
-              type="file"
-              required
-              accept="image/jpeg,image/png,image/webp"
-              onChange={(e) => pick(e.target.files?.[0])}
-            />
-            <label>
-              <input type="checkbox" required /> Share this proof privately for
-              admin review.
-            </label>
-            <button className="gold51" disabled={busy}>
-              Submit for approval
-            </button>
+            <fieldset disabled={busy || checking}>
+              <section className="box51">
+                <h2>
+                  <i>1</i>
+                  {t(
+                    'Business details',
+                    'व्यवसाय की जानकारी',
+                    'Business details',
+                  )}
+                </h2>
+                <label>
+                  {t('Your role', 'आपका काम', 'Aapka kaam')}
+                  <select value={kind} onChange={(e) => select(e.target.value)}>
+                    {types.map((x, i) => (
+                      <option key={x} value={x}>
+                        {lang === 'hi'
+                          ? [
+                              'वाहन मालिक',
+                              'मालिक व चालक',
+                              'वाहन बेड़ा',
+                              'ट्रैवल एजेंसी',
+                              'बुकिंग एजेंट',
+                              'शादी के वाहन ठेकेदार',
+                            ][i]
+                          : x}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  {t(
+                    'Service area and work',
+                    'सेवा क्षेत्र और काम',
+                    'Area aur kaam',
+                  )}
+                  <textarea
+                    rows={3}
+                    required
+                    minLength={5}
+                    maxLength={450}
+                    placeholder={
+                      types.indexOf(kind) < 3
+                        ? t(
+                            'Example: I drive an Ertiga in Bhiti and take local bookings.',
+                            'जैसे, मैं भीटी में अर्टिगा चलाता हूँ और स्थानीय बुकिंग लेता हूँ।',
+                            'Jaise, Bhiti mein Ertiga chalata hoon aur local booking leta hoon.',
+                          )
+                        : t(
+                            'Example: I arrange wedding cars in Ayodhya.',
+                            'जैसे, मैं अयोध्या में शादी के लिए गाड़ियाँ बुक करता हूँ।',
+                            'Jaise, Ayodhya mein shaadi ke liye gaadi book karta hoon.',
+                          )
+                    }
+                    value={value}
+                    onChange={(e) => set(e.target.value)}
+                  />
+                </label>
+                <small>
+                  {t(
+                    'Include your city and vehicle or agency details.',
+                    'शहर और गाड़ी या एजेंसी की जानकारी दें।',
+                    'City aur gaadi ya agency ki details likhein.',
+                  )}{' '}
+                  · {value.length}/450
+                </small>
+              </section>
+              <section className="box51">
+                <h2>
+                  <i>2</i>
+                  {t('Add one photo', 'एक फोटो लगाएँ', 'Ek photo lagayein')}
+                </h2>
+                <div className="vf-code">
+                  <Camera />
+                  <span>
+                    {t('Your photo code', 'आपका फोटो कोड', 'Aapka photo code')}
+                    <b>{photoCode}</b>
+                  </span>
+                </div>
+                <p>
+                  {t(
+                    'Write this code on paper and photograph it next to your vehicle. Alternatively, upload a photo of your business proof, such as an agency signboard.',
+                    'कोड कागज़ पर लिखकर गाड़ी के साथ उसकी फोटो लें। या अपने व्यवसाय का प्रमाण भेजें, जैसे एजेंसी के बोर्ड की फोटो।',
+                    'Code paper par likh kar gaadi ke saath photo lein. Ya business proof ki photo dein, jaise agency ka signboard.',
+                  )}
+                </p>
+                <small>
+                  <Info size={15} />{' '}
+                  {t(
+                    'Hide personal numbers, addresses and customer details. A photo alone cannot prove ownership.',
+                    'निजी नंबर, पता और ग्राहक की जानकारी छिपाएँ। केवल फोटो से मालिकाना हक साबित नहीं होता।',
+                    'Personal number, address aur customer details chhupayein. Sirf photo se ownership prove nahi hoti.',
+                  )}
+                </small>
+                <label className="vf-file">
+                  {preview ? (
+                    <img alt="Proof preview" src={preview} />
+                  ) : (
+                    <ImagePlus size={26} />
+                  )}
+                  <span>
+                    {file
+                      ? t('Change photo', 'फोटो बदलें', 'Photo badlein')
+                      : t('Choose photo', 'फोटो चुनें', 'Photo chunein')}
+                    <small>JPG, PNG, WebP · 3 MB max</small>
+                  </span>
+                  <ChevronRight size={18} />
+                  <input
+                    type="file"
+                    required
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      msg('');
+                      if (
+                        f &&
+                        (f.size > 3145728 ||
+                          !['image/jpeg', 'image/png', 'image/webp'].includes(
+                            f.type,
+                          ))
+                      ) {
+                        msg(invalid);
+                        e.target.value = '';
+                        pick(undefined);
+                      } else pick(f);
+                    }}
+                  />
+                </label>
+              </section>
+              <section className="box51">
+                <h2>
+                  <i>3</i>
+                  {t(
+                    'Consent and submit',
+                    'सहमति और आवेदन',
+                    'Permission aur submit',
+                  )}
+                </h2>
+                <label className="vf-consent">
+                  <input key={preview} type="checkbox" required />
+                  {t(
+                    'I agree to share this proof privately with the admin for review.',
+                    'मैं जाँच के लिए यह प्रमाण निजी रूप से एडमिन को भेजने के लिए सहमत हूँ।',
+                    'Main review ke liye admin ko privately proof share karne ki permission deta hoon.',
+                  )}
+                </label>
+                {err && <p role="alert">{err}</p>}
+                <button className="gold51">
+                  {busy
+                    ? t('Submitting…', 'भेज रहे हैं…', 'Bhej rahe hain…')
+                    : t(
+                        'Submit for approval',
+                        'स्वीकृति के लिए भेजें',
+                        'Approval ke liye bhejein',
+                      )}
+                  <ArrowRight size={17} />
+                </button>
+              </section>
+            </fieldset>
           </form>
+        ) : (
+          <section className="box51 vf-track">
+            <h2>
+              <ClipboardList />
+              {t('Application status', 'आवेदन की स्थिति', 'Application status')}
+            </h2>
+            <small>
+              {t('Reference', 'संदर्भ', 'Reference')} · SB-{photoCode}
+            </small>
+            {(pending || approved) && (
+              <ol>
+                <li>
+                  <Check />
+                  {t(
+                    'Application received',
+                    'आवेदन मिल गया',
+                    'Application mil gayi',
+                  )}
+                </li>
+                <li>
+                  {approved ? <Check /> : <Clock3 />}
+                  {approved
+                    ? t('Review complete', 'जाँच पूरी हुई', 'Review complete')
+                    : t(
+                        'Waiting for admin review',
+                        'एडमिन की जाँच बाकी है',
+                        'Admin review pending hai',
+                      )}
+                </li>
+                <li className={pending ? 'vf-next' : ''}>
+                  {approved ? <FileCheck2 /> : <LockKeyhole />}
+                  {approved
+                    ? title
+                    : t(
+                        'Decision will appear here',
+                        'निर्णय यहीं दिखेगा',
+                        'Decision yahin dikhega',
+                      )}
+                </li>
+              </ol>
+            )}
+            {pending && (
+              <p>
+                {t(
+                  'This screen refreshes every minute while online.',
+                  'ऑनलाइन रहने पर हर मिनट स्थिति अपडेट होगी।',
+                  'Online rehne par har minute status update hoga.',
+                )}
+              </p>
+            )}
+            <button
+              className="gold51"
+              disabled={checking}
+              onClick={() => void check()}
+            >
+              <RefreshCw size={17} className={checking ? 'animate-spin' : ''} />
+              {checking
+                ? t('Checking…', 'जाँच जारी…', 'Check ho raha hai…')
+                : t('Check status', 'स्थिति जाँचें', 'Status check karein')}
+            </button>
+            {checked > 0 && (
+              <small role="status">
+                {t('Last checked', 'पिछली जाँच', 'Last check')} ·{' '}
+                {formatDateTimeIST(new Date(checked).toISOString())} IST
+              </small>
+            )}
+          </section>
         )}
-        {err && <p role="alert">{err}</p>}
-        <button onClick={() => void refresh()}>Check status</button>
-        <Link to="/profile">Edit profile</Link>
-        {['grace', 'approved', 'readonly'].includes(me.state) && (
-          <Link to="/">Back to business</Link>
+        {failed && (
+          <p role="alert">
+            {t(
+              'Could not refresh. Check your connection.',
+              'स्थिति अपडेट नहीं हुई। इंटरनेट जाँचें।',
+              'Status update nahi hua. Internet check karein.',
+            )}
+          </p>
         )}
-      </section>
-      <Support />
-    </>
+        {canEnter && (
+          <Link className="navy51" to="/">
+            {t('Open dashboard', 'डैशबोर्ड खोलें', 'Dashboard kholein')}
+            <ArrowRight size={17} />
+          </Link>
+        )}
+        <Link to="/profile">
+          <UserRoundPen size={17} />
+          {t('Edit profile', 'प्रोफ़ाइल बदलें', 'Profile edit karein')}
+        </Link>
+        <details>
+          <summary>
+            <MessageCircle size={19} />
+            {t('Inbox & support', 'संदेश और सहायता', 'Inbox aur support')} ·{' '}
+            {me.messages.length}
+            <ChevronRight size={18} />
+          </summary>
+          <Support />
+        </details>
+        <button className="vf-out" onClick={() => void signOut()}>
+          <LogOut size={16} />
+          {t('Sign out', 'साइन आउट', 'Sign out')}
+        </button>
+      </div>
+    </main>
   );
 }
 function Support() {
+  const { lang } = usePreferences();
+  const [sending, send] = useState(false);
   const { me, refresh } = useAccess();
   const [value, set] = useState(''),
     [info, msg] = useState('');
@@ -561,7 +951,7 @@ function Support() {
     <section className="box51">
       <h2>
         <Icon name="message" />
-        Inbox & support
+        {lang === 'hi' ? 'संदेश और सहायता' : 'Inbox & support'}
       </h2>
       {me.messages.map((x) => (
         <div key={x.id}>
@@ -574,11 +964,17 @@ function Support() {
         value={value}
         onChange={(e) => set(e.target.value)}
         maxLength={500}
-        placeholder="Describe the issue. Never send PINs or passwords."
+        aria-label="Support message"
+        placeholder={
+          lang === 'hi'
+            ? 'अपनी समस्या लिखें। PIN या पासवर्ड न भेजें।'
+            : 'Describe the issue. Never send PINs or passwords.'
+        }
       />
       <button
-        disabled={value.trim().length < 3}
-        onClick={() =>
+        disabled={sending || value.trim().length < 3}
+        onClick={() => (
+          send(true),
           void portal('support', { value })
             .then(() => {
               set('');
@@ -586,9 +982,10 @@ function Support() {
               return refresh();
             })
             .catch((e) => msg(e.message))
-        }
+            .finally(() => send(false))
+        )}
       >
-        Contact support
+        {lang === 'hi' ? 'सहायता के लिए भेजें' : 'Contact support'}
       </button>
       <p>{info}</p>
     </section>

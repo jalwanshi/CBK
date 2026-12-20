@@ -1,0 +1,237 @@
+.frame51.vf {
+  display: block;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  & > div {
+    background: none;
+    max-width: 540px;
+    padding: 0;
+    gap: 12px;
+  }
+  & header,
+  & summary,
+  & .vf-code,
+  & .vf-head span {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  & header {
+    justify-content: space-between;
+    padding: 0 2px 5px;
+  }
+  & header img {
+    max-width: 51%;
+    height: auto;
+  }
+  & header select {
+    width: auto;
+    font-size: 14px;
+    min-height: 44px;
+  }
+  & .vf-head {
+    padding: 21px;
+    border-radius: 22px;
+    background:
+      radial-gradient(ellipse at top right, #295476, transparent 65%), #0c2341;
+    color: white;
+    box-shadow: 0 7px 20px #07193118;
+  }
+  & .vf-head span {
+    font-size: 12px;
+    color: #ffd583;
+    font-weight: 750;
+  }
+  & h1 {
+    margin: 12px 0 6px;
+    font-size: 24px;
+  }
+  & .vf-head p {
+    color: #e1ebf7;
+  }
+  & fieldset {
+    display: grid;
+    gap: 13px;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  & .box51 {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 17px;
+    gap: 13px;
+  }
+  & h2 i {
+    display: grid;
+    place-items: center;
+    background: #ffdf9e;
+    color: #152942;
+    font-style: normal;
+    font-size: 13px;
+    border-radius: 10px;
+    width: 28px;
+    height: 28px;
+  }
+  & label {
+    font-weight: 700;
+    text-transform: none;
+  }
+  & label select,
+  & label textarea {
+    background: var(--surface-sunken);
+    font-weight: 500;
+  }
+  & textarea {
+    line-height: 1.45;
+    resize: vertical;
+  }
+  & small {
+    font-size: 12px;
+  }
+  & small svg {
+    display: inline;
+    vertical-align: middle;
+  }
+  & .vf-code {
+    background: var(--surface-sunken);
+    border-radius: 15px;
+    padding: 13px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+  & .vf-code b {
+    display: block;
+    letter-spacing: 0.14em;
+    color: var(--text);
+    font-size: 20px;
+    margin-top: 4px;
+  }
+  & .vf-code svg,
+  & .vf-track h2 svg {
+    color: var(--ink-gold);
+  }
+  & .vf-file {
+    position: relative;
+    padding: 16px 11px;
+    display: flex;
+    border: 1px dashed var(--ink-gold);
+    border-radius: 16px;
+    cursor: pointer;
+    gap: 12px;
+    background: var(--accent-soft);
+  }
+  & .vf-file:focus-within {
+    outline: 2px solid var(--ink-gold);
+  }
+  & .vf-file img {
+    width: 70px;
+    height: 70px;
+    object-fit: contain;
+    border-radius: 9px;
+  }
+  & .vf-file svg:last-of-type {
+    margin-left: auto;
+  }
+  & .vf-file input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+  }
+  & .vf-consent {
+    display: flex;
+    font-weight: 550;
+    line-height: 1.55;
+    gap: 12px;
+  }
+  & .gold51 {
+    min-height: 50px;
+    border: none;
+    background: linear-gradient(110deg, #ffda89, #efb64c);
+    font-size: 15px;
+    color: #0a213c;
+  }
+  & .vf-out {
+    background: transparent;
+    border: 0;
+    color: var(--text-muted);
+  }
+  & summary {
+    cursor: pointer;
+    font-weight: 750;
+    border-radius: 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 15px;
+  }
+  & summary::-webkit-details-marker {
+    display: none;
+  }
+  & summary svg:last-child {
+    margin-left: auto;
+  }
+  & details[open] summary svg:last-child {
+    transform: rotate(90deg);
+  }
+  & details h2 {
+    display: none;
+  }
+  & .vf-note,
+  & [role='alert'] {
+    background: var(--accent-soft);
+    padding: 12px;
+    border-radius: 13px;
+  }
+  & ol {
+    display: grid;
+    gap: 18px;
+    margin: 7px 0;
+  }
+  & li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-weight: 700;
+    font-size: 13px;
+    position: relative;
+  }
+  & li svg {
+    width: 32px;
+    height: 32px;
+    padding: 7px;
+    border-radius: 50%;
+    background: #daf6eb;
+    color: #087354;
+  }
+  & li + li:before {
+    content: '';
+    position: absolute;
+    height: 18px;
+    width: 2px;
+    background: var(--border);
+    left: 15px;
+    top: -18px;
+  }
+  & li:has(+ .vf-next) svg {
+    background: #ffe7ae;
+    color: #815305;
+  }
+  & .vf-next {
+    color: var(--text-muted);
+  }
+  & .vf-next svg {
+    background: var(--surface-sunken);
+    color: var(--text-muted);
+  }
+  & .vf-track small[role] {
+    text-align: center;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .vf .vf-head,
+  .vf .vf-track {
+    animation: sb-unveil 0.24s ease-out;
+  }
+}
