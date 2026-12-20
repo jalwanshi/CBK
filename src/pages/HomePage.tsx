@@ -1,4 +1,5 @@
-import {AccessBanner} from '../components/Access';
+import './dashboard.css';
+import { AccessBanner } from '../components/Access';
 import { lifecycle } from '../i18n/translations';
 import { addDaysYmd, weekdayIndexOfYmd } from '../lib/calendarUtils';
 import { pushReady, syncPush } from '../lib/webPush';
@@ -74,11 +75,14 @@ export function HomePage() {
       window.removeEventListener('focus', refresh);
     };
   }, []);
-  const [overviewPeriod, setOverviewPeriod] = useState<OverviewPeriod>('this_month');
+  const [overviewPeriod, setOverviewPeriod] =
+    useState<OverviewPeriod>('this_month');
   const [bookings, setBookings] = useState<BookingWithRelations[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
-  const [bills, setBills] = useState<Pick<BillRecord, 'status' | 'total_amount'>[]>([]);
+  const [bills, setBills] = useState<
+    Pick<BillRecord, 'status' | 'total_amount'>[]
+  >([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -111,7 +115,10 @@ export function HomePage() {
           .from('bookings')
           .select(HOME_BOOKING_SELECT)
           .order('start_at', { ascending: true }),
-        supabase.from('vehicles').select('*').order('name', { ascending: true }),
+        supabase
+          .from('vehicles')
+          .select('*')
+          .order('name', { ascending: true }),
         supabase.from('bills').select('status, total_amount'),
         supabase.from('expenses').select('*'),
       ]);
@@ -123,7 +130,9 @@ export function HomePage() {
       } else {
         setBookings((bRes.data ?? []) as unknown as BookingWithRelations[]);
         setVehicles((vRes.data ?? []) as Vehicle[]);
-        setBills((billRes.data ?? []) as Pick<BillRecord, 'status' | 'total_amount'>[]);
+        setBills(
+          (billRes.data ?? []) as Pick<BillRecord, 'status' | 'total_amount'>[],
+        );
         setExpenses((expRes.data ?? []) as Expense[]);
       }
     } catch (err) {
@@ -154,7 +163,11 @@ export function HomePage() {
       ...result,
       pendingPaymentEntries,
       totalPendingBalance: sum(pendingPaymentEntries),
-      upcoming: sum(result.pendingPaymentEntries.filter((x) => x.booking.status !== 'completed')),
+      upcoming: sum(
+        result.pendingPaymentEntries.filter(
+          (x) => x.booking.status !== 'completed',
+        ),
+      ),
     };
   }, [bookings, vehicles, todayYmd, bills]);
 
@@ -202,9 +215,13 @@ export function HomePage() {
     lang,
   ]);
 
-  const activeVehicleCount = useMemo(() => vehicles.filter((v) => v.active).length, [vehicles]);
+  const activeVehicleCount = useMemo(
+    () => vehicles.filter((v) => v.active).length,
+    [vehicles],
+  );
 
-  const businessName = profile?.business_name?.trim() || profile?.full_name?.trim() || t.appName;
+  const businessName =
+    profile?.business_name?.trim() || profile?.full_name?.trim() || t.appName;
   const ui = mobileText(lang);
   const todayDateDisplay = useMemo(() => {
     const weekday = new Intl.DateTimeFormat(lang === 'hi' ? 'hi-IN' : 'en-IN', {
@@ -219,6 +236,7 @@ export function HomePage() {
     ...bookings
       .filter(
         (b) =>
+          !b.archived_at &&
           b.status === 'confirmed' &&
           b.booking_status !== 'draft' &&
           b.journey_status !== 'completed' &&
@@ -228,11 +246,18 @@ export function HomePage() {
       .sort((a, b) => a.start_at.localeCompare(b.start_at)),
   ].slice(0, 3);
   const lead = visibleTrips[0];
-  const remaining = lead ? Math.ceil((Date.parse(lead.start_at) - clock) / 60000) : 0;
+  const remaining = lead
+    ? Math.ceil((Date.parse(lead.start_at) - clock) / 60000)
+    : 0;
   const days = Array.from({ length: 7 }, (_, idx) => addDaysYmd(todayYmd, idx));
   const marked = new Set(
     bookings
-      .filter((b) => b.booking_status === 'confirmed' && b.status !== 'cancelled')
+      .filter(
+        (b) =>
+          !b.archived_at &&
+          b.booking_status === 'confirmed' &&
+          b.status !== 'cancelled',
+      )
       .map((b) => toISTDateInput(b.start_at)),
   );
   const phone = toTelHref(lead?.customer?.phone);
@@ -276,7 +301,12 @@ export function HomePage() {
   );
 
   return (
-    <Page title={t.pages.home.title} actions={topActions} className="flex flex-1 flex-col"><AccessBanner/>
+    <Page
+      title={t.pages.home.title}
+      actions={topActions}
+      className="flex flex-1 flex-col"
+    >
+      <AccessBanner />
       <div
         onTouchStart={(e) => {
           const top = pageLayout?.scrollRef.current?.scrollTop ?? 0;
@@ -295,7 +325,7 @@ export function HomePage() {
           pullStartYRef.current = null;
           setPullDist(0);
         }}
-        className="flex flex-1 flex-col justify-start gap-4 sm:gap-5 min-[840px]:flex-none min-[840px]:justify-start"
+        className="sb-dash flex flex-1 flex-col justify-start gap-4 sm:gap-5 min-[840px]:flex-none min-[840px]:justify-start"
       >
         {pullDist > 12 || refreshing ? (
           <div className="flex items-center justify-center gap-2 text-xs font-semibold text-[var(--text-muted)]">
@@ -308,11 +338,65 @@ export function HomePage() {
           </div>
         ) : null}
 
-        <div className="day-heading">
-          <h2>{ui('today')}</h2>
-          <Link to="/calendar">
+        <section
+          className="sb-scenic"
+          style={{
+            backgroundImage: `linear-gradient(90deg,#071b34 0%,#0b213ee6 32%,#0b213e40 72%, transparent),url(/brand/generated/home-hero-${theme}.jpg)`,
+          }}
+        >
+          <img
+            src="/brand/generated/hero-suv.webp"
+            alt=""
+            fetchPriority="high"
+          />
+          <Link to="/calendar" className="sb-date">
+            <Icon name="calendar" size={16} />
             {todayDateDisplay}
-            <Icon name="chevronDown" size={16} />
+          </Link>
+          <h1 title={businessName}>{businessName}</h1>
+          <Link className="sb-create" to="/bookings/new">
+            <Icon name="calendarCheck" size={18} />
+            {t.fab.newBooking}
+            <Icon name="arrowRight" size={16} />
+          </Link>
+        </section>
+        <div className="sb-shortcuts">
+          <Link to="/bookings">
+            <span>
+              <Icon name="bookings" />
+            </span>
+            {t.home.allBookingsShortcut}
+          </Link>
+          <Link to="/bookings">
+            <span>
+              <Icon name="wallet" />
+            </span>
+            {t.fab.addPayment}
+          </Link>
+          <Link to="/vehicles">
+            <span>
+              <Icon name="car" />
+            </span>
+            {t.vehicles.title}
+          </Link>
+          <Link to="/bills">
+            <span>
+              <Icon name="bills" />
+            </span>
+            {t.bill.billsList.title}
+          </Link>
+        </div>
+        <div className="sb-week-title">
+          <h2>
+            {lang === 'hi'
+              ? 'अगले 7 दिन'
+              : lang === 'hinglish'
+                ? 'Agle 7 din'
+                : 'Next 7 days'}
+          </h2>
+          <Link to="/calendar">
+            {t.nav.calendar}
+            <Icon name="chevronRight" size={16} />
           </Link>
         </div>
         <nav aria-label={t.nav.calendar} className="week-strip">
@@ -346,21 +430,26 @@ export function HomePage() {
             <div className="desk-grid">
               <div className="itinerary">
                 {lead ? (
-                  <article className="ticket-main">
+                  <article
+                    className="ticket-main"
+                    data-active={lead.status === 'ongoing'}
+                  >
                     <header>
                       <strong>
                         <i />
                         {lead.status === 'ongoing' ? ui('active') : ui('trip')}
-                        {lead.status === 'confirmed' && remaining > 0 && remaining <= 180 && (
-                          <small className="eta-chip">
-                            {remaining}{' '}
-                            {lang === 'hi'
-                              ? 'मिनट में'
-                              : lang === 'hinglish'
-                                ? 'min mein'
-                                : 'min left'}
-                          </small>
-                        )}
+                        {lead.status === 'confirmed' &&
+                          remaining > 0 &&
+                          remaining <= 180 && (
+                            <small className="eta-chip">
+                              {remaining}{' '}
+                              {lang === 'hi'
+                                ? 'मिनट में'
+                                : lang === 'hinglish'
+                                  ? 'min mein'
+                                  : 'min left'}
+                            </small>
+                          )}
                       </strong>
                       <Link to="/bookings">
                         {t.home.allBookingsShortcut}
@@ -370,7 +459,9 @@ export function HomePage() {
                     <Link className="route-split" to={'/bookings/' + lead.id}>
                       <time>
                         <b>{formatTimeIST(lead.start_at).split(' ')[0]}</b>
-                        <span>{formatTimeIST(lead.start_at).split(' ')[1]}</span>
+                        <span>
+                          {formatTimeIST(lead.start_at).split(' ')[1]}
+                        </span>
                         <small>
                           {toISTDateInput(lead.start_at) === todayYmd
                             ? ui('today')
@@ -419,26 +510,14 @@ export function HomePage() {
                     </footer>
                   </article>
                 ) : (
-                  <Link className="empty-route" to="/calendar">
-                    <img alt="" src={'/brand/generated/journey-' + theme + '.webp'} />
-                    <strong>{t.home.noTodayTrips}</strong>
+                  <Link className="sb-no-trip" to="/calendar">
                     <span>
-                      {t.nav.calendar}
-                      <Icon name="arrowRight" size={16} />
+                      <Icon name="route" size={24} />
                     </span>
+                    <strong>{t.home.noTodayTrips}</strong>
+                    <Icon name="chevronRight" size={18} />
                   </Link>
                 )}
-                <div className="fast-actions">
-                  <Link to="/bookings/new">
-                    <Icon name="calendarCheck" />
-                    {t.fab.newBooking}
-                    <Icon name="sparkles" size={16} />
-                  </Link>
-                  <Link to="/bookings">
-                    <Icon name="wallet" />
-                    {t.fab.addPayment}
-                  </Link>
-                </div>
               </div>
               <section className="money-panel">
                 <header>
@@ -447,11 +526,19 @@ export function HomePage() {
                     <select
                       aria-label={t.home.businessOverviewTitle}
                       value={overviewPeriod}
-                      onChange={(e) => setOverviewPeriod(e.target.value as OverviewPeriod)}
+                      onChange={(e) =>
+                        setOverviewPeriod(e.target.value as OverviewPeriod)
+                      }
                     >
-                      <option value="this_month">{t.home.overviewPeriodThisMonth}</option>
-                      <option value="last_30_days">{t.home.overviewPeriodLast30Days}</option>
-                      <option value="all_time">{t.home.overviewPeriodAllTime}</option>
+                      <option value="this_month">
+                        {t.home.overviewPeriodThisMonth}
+                      </option>
+                      <option value="last_30_days">
+                        {t.home.overviewPeriodLast30Days}
+                      </option>
+                      <option value="all_time">
+                        {t.home.overviewPeriodAllTime}
+                      </option>
                     </select>
                     <Icon name="chevronDown" size={16} />
                   </label>
@@ -468,7 +555,8 @@ export function HomePage() {
                     </strong>
                   </Link>
                   <Link to="/bookings?status=pending">
-                    {t.home.pendingBalanceLabel} · {t.home.overviewPeriodAllTime}
+                    {t.home.pendingBalanceLabel} ·{' '}
+                    {t.home.overviewPeriodAllTime}
                     <strong>{formatINR(summary.totalPendingBalance)}</strong>
                   </Link>
                 </div>
@@ -485,16 +573,6 @@ export function HomePage() {
                   <Link to="/bookings">
                     {t.home.activeTripsLabel}
                     <b>{activeTripsCount}</b>
-                  </Link>
-                </div>
-                <div className="desk-links">
-                  <Link to="/bills">
-                    <Icon name="bills" size={18} />
-                    {t.bill.billsList.title}
-                  </Link>
-                  <Link to="/vehicles">
-                    <Icon name="car" size={18} />
-                    {t.vehicles.title}
                   </Link>
                 </div>
               </section>
@@ -521,7 +599,9 @@ export function HomePage() {
               onClose={() => setStarting(null)}
               onStarted={(update) => {
                 setBookings((list) =>
-                  list.map((b) => (b.id === update.id ? { ...b, ...update } : b)),
+                  list.map((b) =>
+                    b.id === update.id ? { ...b, ...update } : b,
+                  ),
                 );
               }}
             />
@@ -536,7 +616,9 @@ export function HomePage() {
                     <h2 className="text-base font-bold text-[var(--text)]">
                       {t.home.addVehicleHintTitle}
                     </h2>
-                    <p className="text-sm text-[var(--text-muted)]">{t.home.addVehicleHintDesc}</p>
+                    <p className="text-sm text-[var(--text-muted)]">
+                      {t.home.addVehicleHintDesc}
+                    </p>
                   </div>
                 </div>
                 <Link
@@ -557,7 +639,10 @@ export function HomePage() {
             onClose={() => setPayEntry(null)}
             onSaved={(savedPay, queued) => {
               const targetBooking = payEntry.booking;
-              const nextRemaining = Math.max(0, payEntry.balance - Number(savedPay.amount ?? 0));
+              const nextRemaining = Math.max(
+                0,
+                payEntry.balance - Number(savedPay.amount ?? 0),
+              );
               setPayEntry(null);
               if (!queued) {
                 setReceiptInfo({
@@ -609,7 +694,11 @@ export function HomePage() {
 
             {totalAlertsCount === 0 && reminderCandidates.length === 0 ? (
               <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-[var(--success)]/35 bg-[var(--success-soft)] px-4 py-6 text-center">
-                <Icon name="checkCircle" size={24} className="text-[var(--success)]" />
+                <Icon
+                  name="checkCircle"
+                  size={24}
+                  className="text-[var(--success)]"
+                />
                 <p className="text-sm font-semibold text-[var(--success)]">
                   {t.settings.notifications.allClearText}
                 </p>
@@ -621,7 +710,8 @@ export function HomePage() {
                     <h3 className="flex items-center gap-2 text-sm font-bold text-[var(--warning)]">
                       <Icon name="bell" size={16} />
                       <span>
-                        {t.bookingV3.actions.sendReminderWhatsApp} ({reminderCandidates.length})
+                        {t.bookingV3.actions.sendReminderWhatsApp} (
+                        {reminderCandidates.length})
                       </span>
                     </h3>
                     <div className="space-y-2">
@@ -678,9 +768,14 @@ export function HomePage() {
                   <section className="space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="flex items-center gap-2 text-sm font-bold text-[var(--text)]">
-                        <Icon name="hourglass" size={16} className="text-[var(--warning)]" />
+                        <Icon
+                          name="hourglass"
+                          size={16}
+                          className="text-[var(--warning)]"
+                        />
                         <span>
-                          {t.home.pendingPaymentsTitle} ({summary.pendingPaymentEntries.length})
+                          {t.home.pendingPaymentsTitle} (
+                          {summary.pendingPaymentEntries.length})
                         </span>
                       </h3>
                       <span className="rounded-full bg-[var(--warning-soft)] px-2.5 py-0.5 text-xs font-extrabold text-[var(--warning)] tabular-nums">
@@ -742,7 +837,9 @@ export function HomePage() {
                                 </p>
                                 <p
                                   className={`text-sm font-extrabold ${
-                                    isOverdue ? 'text-[var(--danger)]' : 'text-[var(--warning)]'
+                                    isOverdue
+                                      ? 'text-[var(--danger)]'
+                                      : 'text-[var(--warning)]'
                                   }`}
                                 >
                                   {formatINR(entry.balance)}
@@ -782,7 +879,11 @@ export function HomePage() {
                 {summary.todayTrips.length > 0 ? (
                   <section className="space-y-2.5">
                     <h3 className="flex items-center gap-2 text-sm font-bold text-[var(--text)]">
-                      <Icon name="route" size={16} className="text-[var(--accent)]" />
+                      <Icon
+                        name="route"
+                        size={16}
+                        className="text-[var(--accent)]"
+                      />
                       <span>
                         {t.home.todayTitle} ({summary.todayTrips.length})
                       </span>
@@ -807,7 +908,10 @@ export function HomePage() {
                               {formatTripDateSpan(b.start_at, b.end_at)}
                             </p>
                           </div>
-                          <BookingStatusBadge status={b.status} fullyPaid={bookingFullyPaid(b)} />
+                          <BookingStatusBadge
+                            status={b.status}
+                            fullyPaid={bookingFullyPaid(b)}
+                          />
                         </Link>
                       ))}
                     </div>
@@ -835,10 +939,16 @@ export function HomePage() {
                       {summary.expiryWarnings.map((w) => {
                         const badgeText =
                           w.daysRemaining < 0
-                            ? t.home.expiredAgo.replace('{days}', String(Math.abs(w.daysRemaining)))
+                            ? t.home.expiredAgo.replace(
+                                '{days}',
+                                String(Math.abs(w.daysRemaining)),
+                              )
                             : w.daysRemaining === 0
                               ? t.home.expiresToday
-                              : t.home.expiresIn.replace('{days}', String(w.daysRemaining));
+                              : t.home.expiresIn.replace(
+                                  '{days}',
+                                  String(w.daysRemaining),
+                                );
                         const isOverdue = w.daysRemaining <= 0;
 
                         return (
@@ -855,7 +965,8 @@ export function HomePage() {
                               />
                               <div className="min-w-0">
                                 <p className="break-words leading-snug font-semibold text-[var(--text)]">
-                                  {w.vehicleName} ({w.regNumber}) · {t.home.docTypes[w.docType]}
+                                  {w.vehicleName} ({w.regNumber}) ·{' '}
+                                  {t.home.docTypes[w.docType]}
                                 </p>
                                 <p className="text-xs text-[var(--text-muted)] tabular-nums">
                                   {formatDateDDMMMYYYY(w.expiryDate)}
@@ -889,7 +1000,11 @@ export function HomePage() {
                 <Icon name="bell" size={16} className="text-[var(--accent)]" />
                 <span>{t.settings.notifications.manageAlertsLink}</span>
               </span>
-              <Icon name="chevronRight" size={16} className="text-[var(--text-muted)]" />
+              <Icon
+                name="chevronRight"
+                size={16}
+                className="text-[var(--text-muted)]"
+              />
             </Link>
           </div>
         </BottomSheet>
