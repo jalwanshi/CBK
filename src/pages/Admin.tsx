@@ -43,7 +43,7 @@ import {
   CheckCheck,
   ShieldAlert,
 } from 'lucide-react';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Navigate, Link } from 'react-router-dom';
 import { portal, useAccess, type Entry } from '../components/Access';
 import { Icon } from '../components/Icon';
@@ -91,6 +91,7 @@ type Model = {
   databaseBytes?: number;
   config: Config;
   people: Person[];
+  removed: string[];
   stats: Record<string, number>;
   feed: Entry[];
   tickets: Entry[];
@@ -100,15 +101,20 @@ type Model = {
 };
 const tabs = ['Overview', 'Users', 'Activity', 'Controls'] as const;
 const icons = [LayoutDashboard, UsersRound, Activity, SlidersHorizontal];
-const actions: Record<string, typeof Activity> = {
-  approved: UserRoundCheck,
-  correction: PencilLine,
-  grace: Clock3,
-  readonly: Eye,
-  rejected: CircleX,
-  suspended: PauseCircle,
-  blocked: Ban,
-};
+async function directory(op: string, args: Record<string, unknown> = {}) {
+  if (!supabase || !navigator.onLine) throw Error('Internet required');
+  const { data, error } = await supabase.rpc('admin_directory_v52', {
+    op,
+    args,
+  });
+  if (error)
+    throw Error(
+      error.code === 'PGRST202'
+        ? 'Run 011_admin_directory.sql in Supabase first.'
+        : error.message,
+    );
+  return data;
+}
 const metrics: Record<string, typeof Activity> = {
   Bookings: CalendarCheck,
   Running: Route,
@@ -120,6 +126,7 @@ const metrics: Record<string, typeof Activity> = {
   Devices: Smartphone,
 };
 const labels: Record<string, string> = {
+  deleted: 'Deleted users',
   pending: 'Pending',
   approved: 'Approved',
   readonly: 'Read only',
@@ -195,7 +202,8 @@ export function Admin() {
     sync(true);
     fail('');
     try {
-      const d = await portal<Model>('dashboard');
+      const d: Model = await directory('dashboard');
+      if (!d?.people) throw Error('Please sign in again');
       set(d);
       edit(d.config);
       restrict(d.people.find((x) => x.id === id)?.disabled ?? []);
@@ -209,7 +217,9 @@ export function Admin() {
     if (me.admin) void load();
   }, [me.admin]);
   if (!me.admin) return <Navigate replace to="/" />;
-  const people = data?.people || [],
+  const deletedIds = new Set(data?.removed || []),
+    deleted = (data?.people || []).filter((p) => deletedIds.has(p.id)),
+    people = (data?.people || []).filter((p) => !deletedIds.has(p.id)),
     person = people.find((x) => x.id === id);
   function list(state = '') {
     choose(state);
@@ -323,14 +333,22 @@ export function Admin() {
         (p) => Date.parse(p.created) <= now - ((6 - i) * period * 86400000) / 7,
       ).length,
   );
-  const matches = people.filter(
-    (p) =>
-      (!filter || p.state === filter) &&
-      [p.name, p.email, p.phone, p.business, p.city]
-        .join(' ')
-        .toLowerCase()
-        .includes(q.trim().toLowerCase()),
-  );
+  const matches =
+    filter === 'deleted'
+      ? deleted.filter((p) =>
+          [p.email, p.name, p.business, p.phone, p.city]
+            .join(' ')
+            .toLowerCase()
+            .includes(q.trim().toLowerCase()),
+        )
+      : people.filter(
+          (p) =>
+            (!filter || p.state === filter) &&
+            [p.name, p.email, p.phone, p.business, p.city]
+              .join(' ')
+              .toLowerCase()
+              .includes(q.trim().toLowerCase()),
+        );
   const points = trend
     .map((n, i) =>
       [4 + i * 32, 68 - (60 * n) / Math.max(people.length, 1)].join(','),
@@ -416,7 +434,7 @@ export function Admin() {
               </div>
             )
           ) : (
-            <fieldset disabled={busy || syncing} key={tab + id}>
+            <fieldset disabled={syncing || busy} key={tab + id}>
               {tab === 0 && (
                 <>
                   <section className="hero51 sa-growth">
@@ -523,7 +541,8 @@ export function Admin() {
                     </button>
                     <button onClick={() => move(2)}>
                       <Inbox />
-                      {data.tickets.length} {data.tickets.length === 1 ? 'ticket' : 'tickets'}
+                      {data.tickets.length}{' '}
+                      {data.tickets.length === 1 ? 'ticket' : 'tickets'}
                     </button>
                     <button onClick={() => message()}>
                       <Megaphone />
@@ -634,6 +653,17 @@ export function Admin() {
                       <UsersRound />
                       User directory · {matches.length}
                     </h2>
+                    <button
+                      className="ac-bin"
+                      onClick={() =>
+                        list(filter === 'deleted' ? '' : 'deleted')
+                      }
+                    >
+                      <Trash2 size={17} />
+                      {filter === 'deleted'
+                        ? 'Back to all users'
+                        : 'Deleted users · ' + deleted.length}
+                    </button>
                     <div className="sa-search">
                       <input
                         type="search"
@@ -649,7 +679,7 @@ export function Admin() {
                       >
                         <option value="">All accounts</option>
                         {Array.from(new Set(people.map((p) => p.state)))
-                          .concat('pending', 'approved', 'suspended')
+                          .concat('deleted', 'pending', 'approved', 'suspended')
                           .filter((v, i, a) => a.indexOf(v) === i)
                           .map((x) => (
                             <option key={x} value={x}>
@@ -659,7 +689,39 @@ export function Admin() {
                       </select>
                     </div>
                     <section className="box51 sa-directory">
-                      {matches.map(row)}
+                      {filter === 'deleted'
+                        ? matches.map((p) => (
+                            <section key={p.id} className="ac-removed">
+                              <b>{p.business || p.name || p.email}</b>
+                              <small>{p.email} · Access blocked</small>
+                              <button
+                                onClick={async () => {
+                                  if (
+                                    !confirm(
+                                      'Restore ' +
+                                        (p.email || p.id) +
+                                        ' to the blocked list? Access stays blocked until you unblock and approve.',
+                                    )
+                                  )
+                                    return;
+                                  wait(true);
+                                  try {
+                                    await directory('restore', { id: p.id });
+                                    await load();
+                                    list('blocked');
+                                  } catch (e) {
+                                    fail((e as Error).message);
+                                  } finally {
+                                    wait(false);
+                                  }
+                                }}
+                              >
+                                <RefreshCw size={17} />
+                                Restore to blocked list
+                              </button>
+                            </section>
+                          ))
+                        : matches.map(row)}
                       {!matches.length && (
                         <>
                           <p>No matching accounts.</p>
@@ -762,70 +824,41 @@ export function Admin() {
                           <p>Protected administrator</p>
                         ) : (
                           <>
-                            <section className="box51">
-                              <h2>
-                                <ShieldCheck />
-                                Account access
-                              </h2>
-                              <p>Changes apply only to this user.</p>
-                              <div className="tiles51">
-                                {Object.entries({
-                                  approved: 'Approve',
-                                  correction: 'Ask for changes',
-                                  grace: 'Allow 7 days',
-                                  readonly: 'Read only',
-                                  rejected: 'Reject',
-                                  suspended: 'Suspend',
-                                  blocked: 'Block',
-                                }).map(([v, label]) => (
-                                  <button
-                                    className={
-                                      v === 'approved'
-                                        ? 'sa-approve'
-                                        : [
-                                              'rejected',
-                                              'blocked',
-                                              'suspended',
-                                            ].includes(v)
-                                          ? 'sa-danger'
-                                          : ''
-                                    }
-                                    key={v}
-                                    onClick={() => void save('status', v, id)}
-                                  >
-                                    {(() => {
-                                      const Glyph = actions[v];
-                                      return <Glyph size={17} />;
-                                    })()}
-                                    {label}
-                                  </button>
-                                ))}
-                                <button onClick={() => message(id)}>
-                                  <Mail size={17} />
-                                  Notify
-                                </button>
-                                <button
-                                  onClick={() =>
-                                    void save('logout', 'Require sign-in', id)
-                                  }
-                                >
-                                  <LogOut size={17} />
-                                  Force sign-in
-                                </button>
-                                <button
-                                  onClick={() =>
-                                    void save(
-                                      'devices',
-                                      'Remove push devices',
-                                      id,
-                                    )
-                                  }
-                                >
-                                  <MonitorX size={17} />
-                                  Clear devices
-                                </button>
-                              </div>
-                            </section>
+                            <AccessActions
+                              key={person.id + person.state}
+                              person={person}
+                              message={() => message(id)}
+                              other={(op, value) => void save(op, value, id)}
+                              execute={async (d, reason, confirmation) => {
+                                wait(true);
+                                try {
+                                  const removing = d.value === 'delete';
+                                  const result = await directory(
+                                    removing ? 'delete' : 'status',
+                                    {
+                                      id: person.id,
+                                      value: d.value,
+                                      expected: person.state,
+                                      reason,
+                                      confirmation,
+                                    },
+                                  );
+                                  if (result !== true)
+                                    throw Error('Refresh and sign in again');
+                                  if (removing) list('deleted');
+                                  await load();
+                                  showToast({
+                                    message: removing
+                                      ? 'Moved to Deleted users'
+                                      : 'Account updated',
+                                    tone: 'info',
+                                  });
+                                } finally {
+                                  wait(false);
+                                }
+                              }}
+                            />
+
                             <form
                               className="box51"
                               onSubmit={(e) => {
@@ -1007,5 +1040,240 @@ export function Admin() {
         </div>
       </div>
     </Page>
+  );
+}
+type Decision = {
+  value: string;
+  title: string;
+  hint: string;
+  style: string;
+  icon: typeof Activity;
+};
+function AccessActions({
+  person: p,
+  execute,
+  message,
+  other,
+}: {
+  person: Person;
+  execute: (d: Decision, reason: string, confirmation: string) => Promise<void>;
+  message: () => void;
+  other: (op: string, value: string) => void;
+}) {
+  const [selected, pick] = useState<Decision>(),
+    [reason, write] = useState(''),
+    [typed, type] = useState(''),
+    [saving, wait] = useState(false),
+    [problem, error] = useState('');
+  const dialog = useRef<HTMLDialogElement>(null);
+  const locked = ['blocked', 'suspended'].includes(p.state);
+  const accepted = ['approved', 'grace', 'readonly'].includes(p.state);
+  const choices: Decision[] = [
+    {
+      value: 'approved',
+      title:
+        p.state === 'blocked'
+          ? 'Unblock & approve'
+          : locked
+            ? 'Resume & approve'
+            : p.state === 'pending'
+              ? 'Accept & approve'
+              : 'Approve',
+      hint: 'Allow business access. Saved limits still apply.',
+      style: 'ok',
+      icon: UserRoundCheck,
+    },
+    {
+      value: 'correction',
+      title: 'Ask for changes',
+      hint: 'Request new details and proof.',
+      style: 'blue',
+      icon: PencilLine,
+    },
+    {
+      value: 'grace',
+      title: 'Allow 7 days',
+      hint: 'Temporary access, then read only.',
+      style: 'gold',
+      icon: Clock3,
+    },
+    {
+      value: 'readonly',
+      title: 'Read only',
+      hint: 'View records and finish active trips.',
+      style: 'blue',
+      icon: Eye,
+    },
+    {
+      value: 'rejected',
+      title: accepted ? 'Disapprove' : 'Reject',
+      hint: accepted
+        ? 'Withdraw approval and stop business access.'
+        : 'Decline this application. Show the reason to the user.',
+      style: 'red',
+      icon: CircleX,
+    },
+    {
+      value: 'suspended',
+      title: 'Suspend',
+      hint: 'Pause access and remove push devices.',
+      style: 'gold',
+      icon: PauseCircle,
+    },
+    {
+      value: 'blocked',
+      title: 'Block',
+      hint: 'Stop access and remove push devices.',
+      style: 'red',
+      icon: Ban,
+    },
+  ];
+  function start(d: Decision) {
+    pick(d);
+    write('');
+    type('');
+    error('');
+    dialog.current?.showModal();
+  }
+  function item(d: Decision) {
+    const Glyph = d.icon;
+    return (
+      <button
+        key={d.value}
+        type="button"
+        className={'ac-item ac-' + d.style}
+        onClick={() => start(d)}
+      >
+        <i>
+          <Glyph size={19} />
+        </i>
+        <span>
+          {d.title}
+          <small>{d.hint}</small>
+        </span>
+        <ChevronRight size={15} />
+      </button>
+    );
+  }
+  const available = choices.filter(
+    (d) =>
+      d.value !== p.state &&
+      (!locked || d.value === 'approved' || d.value === 'blocked'),
+  );
+  const needsReason =
+    selected && !['approved', 'grace', 'restore'].includes(selected.value);
+  return (
+    <section className="box51 ac-panel">
+      <div className="ac-top">
+        <ShieldCheck />
+        <div>
+          <h2>Account access</h2>
+          <small>{p.email || p.name}</small>
+        </div>
+        <b>{labels[p.state] || p.state}</b>
+      </div>
+      <div className="ac-items">{available.map(item)}</div>
+      <h3>Communication & devices</h3>
+      <div className="ac-tools">
+        <button onClick={message}>
+          <Mail />
+          Notify
+        </button>
+        <button onClick={() => other('logout', 'Require sign-in')}>
+          <LogOut />
+          Sign out user
+        </button>
+        <button onClick={() => other('devices', 'Remove push devices')}>
+          <MonitorX />
+          Clear devices
+        </button>
+      </div>
+      <div className="ac-remove">
+        {item({
+          value: 'delete',
+          title: 'Delete user',
+          style: 'red',
+          icon: Trash2,
+          hint: 'Block access, end sessions on next check and clear push devices. Business data and login identity are retained. Restore from Deleted users.',
+        })}
+      </div>
+      <dialog
+        ref={dialog}
+        className="ac-confirm"
+        aria-labelledby="ac-title"
+        onCancel={(e) => {
+          if (saving) e.preventDefault();
+        }}
+      >
+        {selected && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (saving) return;
+              wait(true);
+              error('');
+              try {
+                await execute(selected, reason.trim(), typed.trim());
+                dialog.current?.close();
+              } catch (e) {
+                error((e as Error).message);
+              } finally {
+                wait(false);
+              }
+            }}
+          >
+            <h2 id="ac-title">
+              <selected.icon />
+              {selected.title}?
+            </h2>
+            <b>
+              {p.business || p.name} · {p.email || p.id}
+            </b>
+            <p>{selected.hint}</p>
+            {needsReason && (
+              <label>
+                Reason shown to user
+                <textarea
+                  maxLength={240}
+                  required
+                  value={reason}
+                  onChange={(e) => write(e.target.value)}
+                  placeholder="Explain your decision"
+                />
+              </label>
+            )}
+            {selected.value === 'delete' && (
+              <label>
+                Type DELETE to confirm
+                <input
+                  required
+                  autoComplete="off"
+                  value={typed}
+                  onChange={(e) => type(e.target.value)}
+                />
+              </label>
+            )}
+            {problem && <p role="alert">{problem}</p>}
+            <button
+              disabled={
+                saving ||
+                (!!needsReason && reason.trim().length < 3) ||
+                (selected.value === 'delete' && typed.trim() !== 'DELETE')
+              }
+              className={selected.style === 'red' ? 'ac-critical' : 'gold51'}
+            >
+              {saving ? 'Saving…' : selected.title}
+            </button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => dialog.current?.close()}
+            >
+              Cancel
+            </button>
+          </form>
+        )}
+      </dialog>
+    </section>
   );
 }
