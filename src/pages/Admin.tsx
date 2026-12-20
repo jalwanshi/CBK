@@ -1,5 +1,7 @@
 import { DeskBox, Timeline, deskRPC } from '../components/AdminDesk';
 import './superadmin.css';
+import './userDirectory.css';
+import { Search, MapPin } from 'lucide-react';
 import {
   LayoutDashboard,
   UsersRound,
@@ -186,6 +188,7 @@ function Flags({ value, on }: { value: string[]; on: (a: string[]) => void }) {
 export function Admin() {
   const { me, refresh } = useAccess();
   const [box, ask] = useState<Parameters<typeof DeskBox>[0]['request']>();
+  const [sort, order] = useState('recent');
   const [data, set] = useState<Model>(),
     [tab, go] = useState(0),
     [id, select] = useState(''),
@@ -419,6 +422,19 @@ export function Admin() {
               .toLowerCase()
               .includes(q.trim().toLowerCase()),
         );
+  const ordered = matches
+    .slice()
+    .sort((a, b) =>
+      sort === 'name'
+        ? (a.business || a.name || a.email || '').localeCompare(
+            b.business || b.name || b.email || '',
+          )
+        : sort === 'trips'
+          ? b.bookings - a.bookings
+          : sort === 'seen'
+            ? (Date.parse(b.last_seen) || 0) - (Date.parse(a.last_seen) || 0)
+            : (Date.parse(b.created) || 0) - (Date.parse(a.created) || 0),
+    );
   const points = trend
     .map((n, i) =>
       [4 + i * 32, 68 - (60 * n) / Math.max(people.length, 1)].join(','),
@@ -740,52 +756,140 @@ export function Admin() {
               )}
               {tab === 1 &&
                 (!person ? (
-                  <>
-                    <h2>
-                      <UsersRound />
-                      User directory · {matches.length}
-                    </h2>
-                    <button
-                      className="ac-bin"
-                      onClick={() =>
-                        list(filter === 'deleted' ? '' : 'deleted')
-                      }
-                    >
-                      <Trash2 size={17} />
-                      {filter === 'deleted'
-                        ? 'Back to all users'
-                        : 'Deleted users · ' + deleted.length}
-                    </button>
-                    <div className="sa-search">
-                      <input
-                        type="search"
-                        aria-label="Find users"
-                        placeholder="Search users, phone or city"
-                        value={q}
-                        onChange={(e) => search(e.target.value)}
-                      />
-                      <select
-                        aria-label="Status"
-                        value={filter}
-                        onChange={(e) => choose(e.target.value)}
-                      >
-                        <option value="">All accounts</option>
-                        {Array.from(new Set(people.map((p) => p.state)))
-                          .concat('deleted', 'pending', 'approved', 'suspended')
-                          .filter((v, i, a) => a.indexOf(v) === i)
-                          .map((x) => (
-                            <option key={x} value={x}>
-                              {labels[x] || x}
+                  <section className="ud">
+                    <div className="ud-stats">
+                      {[
+                        {
+                          key: '',
+                          label: 'All users',
+                          amount: people.length,
+                          glyph: UsersRound,
+                        },
+                        {
+                          key: 'approved',
+                          label: 'Approved',
+                          amount: count('approved'),
+                          glyph: UserRoundCheck,
+                        },
+                        {
+                          key: 'pending',
+                          label: 'Pending',
+                          amount: pending.length,
+                          glyph: Clock3,
+                        },
+                        {
+                          key: 'deleted',
+                          label: 'Deleted',
+                          amount: deleted.length,
+                          glyph: Trash2,
+                        },
+                      ].map(({ key, label, amount, glyph: Glyph }) => (
+                        <button
+                          key={key}
+                          aria-pressed={filter === key}
+                          onClick={() => list(key)}
+                        >
+                          <i>
+                            <Glyph size={19} />
+                          </i>
+                          <span>
+                            {label}
+                            <b>{amount}</b>
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                    <section className="ud-panel">
+                      <header>
+                        <h2>
+                          <UsersRound />
+                          {filter === 'deleted'
+                            ? 'Deleted users'
+                            : 'User directory'}
+                          <span aria-live="polite">{matches.length}</span>
+                        </h2>
+                        <select
+                          aria-label="Sort accounts"
+                          value={sort}
+                          onChange={(e) => order(e.target.value)}
+                        >
+                          <option value="recent">Newest first</option>
+                          <option value="name">Name A–Z</option>
+                          <option value="seen">Last active</option>
+                          <option value="trips">Most bookings</option>
+                        </select>
+                      </header>
+                      <div className="ud-tools">
+                        <label>
+                          <Search size={17} />
+                          <input
+                            type="search"
+                            aria-label="Find users"
+                            placeholder="Search name, email, phone or city"
+                            value={q}
+                            onChange={(e) => search(e.target.value)}
+                          />
+                        </label>
+                        <select
+                          aria-label="Status"
+                          value={filter}
+                          onChange={(e) => choose(e.target.value)}
+                        >
+                          <option value="">All statuses</option>
+                          {Array.from(
+                            new Set([
+                              ...people.map((p) => p.state),
+                              'approved',
+                              'pending',
+                              'suspended',
+                              'blocked',
+                              'deleted',
+                            ]),
+                          ).map((k) => (
+                            <option key={k} value={k}>
+                              {labels[k] || k}
                             </option>
                           ))}
-                      </select>
-                    </div>
-                    <section className="box51 sa-directory">
-                      {filter === 'deleted'
-                        ? matches.map((p) => (
-                            <section key={p.id} className="ac-removed">
-                              <b>{p.business || p.name || p.email}</b>
-                              <small>{p.email} · Access blocked</small>
+                        </select>
+                      </div>
+                      {filter !== 'deleted' && matches.length > 0 && (
+                        <div className="ud-grid ud-heading" aria-hidden="true">
+                          <span>Business / owner</span>
+                          <span>Location</span>
+                          <span>Usage</span>
+                          <span>Last seen · IST</span>
+                          <span>Status</span>
+                          <span />
+                        </div>
+                      )}
+                      {ordered.map((p) => {
+                        const name =
+                          p.business || p.name || p.email || 'New user';
+                        const initials = name
+                          .split(/\s+/)
+                          .filter(Boolean)
+                          .slice(0, 2)
+                          .map((word) => word[0])
+                          .join('')
+                          .toUpperCase();
+                        const seen = date(p.last_seen).split(', ');
+                        const identity = (
+                          <span className="ud-identity">
+                            <i>{initials}</i>
+                            <span>
+                              <b>{name}</b>
+                              <small>
+                                {p.name && p.business
+                                  ? p.name
+                                  : p.email || 'Profile incomplete'}
+                              </small>
+                            </span>
+                          </span>
+                        );
+                        if (filter === 'deleted')
+                          return (
+                            <div className="ud-deleted" key={p.id}>
+                              {identity}
                               <button
                                 onClick={() =>
                                   ask({
@@ -802,25 +906,62 @@ export function Admin() {
                                   })
                                 }
                               >
-                                <RefreshCw size={17} />
+                                <RefreshCw size={16} />
                                 Restore to blocked list
                               </button>
-                            </section>
-                          ))
-                        : matches.map(row)}
+                            </div>
+                          );
+                        return (
+                          <button
+                            key={p.id}
+                            className="ud-grid ud-row"
+                            onClick={() => move(1, p)}
+                          >
+                            {identity}
+                            <span className="ud-city">
+                              <MapPin size={14} />
+                              {p.city || 'Not provided'}
+                            </span>
+                            <span className="ud-use">
+                              <span>
+                                <CalendarCheck size={14} />
+                                {p.bookings} bookings
+                              </span>
+                              <small>
+                                <CarFront size={14} />
+                                {p.cars} vehicles
+                              </small>
+                            </span>
+                            <span className="ud-seen">
+                              <span>Last seen </span>
+                              {seen[0]}
+                              <small>{seen[1]}</small>
+                            </span>
+                            <span className="ud-state" data-status={p.state}>
+                              {labels[p.state] || p.state}
+                            </span>
+                            <ChevronRight size={17} />
+                          </button>
+                        );
+                      })}
                       {!matches.length && (
-                        <>
-                          <p>No matching accounts.</p>
-                          <button onClick={() => list()}>Clear filters</button>
-                        </>
+                        <div className="ud-blank">
+                          <Search />
+                          <b>
+                            {filter === 'deleted' && !q
+                              ? 'No deleted users'
+                              : 'No matching accounts'}
+                          </b>
+                          <button onClick={() => list()}>Show all users</button>
+                        </div>
                       )}
                     </section>
-                  </>
+                  </section>
                 ) : (
                   <>
                     <button onClick={() => move(1)}>
                       <Icon name="arrowLeft" />
-                      All users
+                      Back to directory
                     </button>
                     <div className="sa-profile">
                       <div>

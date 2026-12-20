@@ -1,0 +1,312 @@
+.desk51.sa .ud {
+  container: directory / inline-size;
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1fr);
+  color: var(--text);
+  & .ud-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  & .ud-stats button {
+    position: relative;
+    overflow: hidden;
+    justify-content: flex-start;
+    gap: 12px;
+    text-align: left;
+    padding: 15px;
+    border-radius: 18px;
+    box-shadow: var(--shade);
+    font-size: 12px;
+  }
+  & .ud-stats button[aria-pressed='true'] {
+    background: linear-gradient(112deg, #091f3b, #1a416b);
+    border-color: transparent;
+    color: white;
+  }
+  & .ud-stats button[aria-pressed='true']:after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-radial-gradient(
+      circle at 123% 130%,
+      transparent 0 9px,
+      #f4ce7d30 10px,
+      transparent 11px 15px
+    );
+    mask-image: linear-gradient(90deg, transparent 42%, #000);
+    pointer-events: none;
+  }
+  & i {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 13px;
+    font-size: 13px;
+    flex: none;
+    font-style: normal;
+    font-weight: 800;
+    background: #e5efff;
+    color: #23589a;
+  }
+  & .ud-stats button:nth-child(2) i {
+    background: #daf7eb;
+    color: #037454;
+  }
+  & .ud-stats button:nth-child(3) i {
+    background: #ffedcd;
+    color: #975700;
+  }
+  & .ud-stats button:last-child i {
+    background: #ffe7ec;
+    color: #b43251;
+  }
+  & .ud-stats button[aria-pressed='true'] i {
+    background: #ffffff15;
+    color: #ffd379;
+  }
+  & .ud-stats b {
+    display: block;
+    font-size: 24px;
+    font-variant-numeric: tabular-nums;
+    margin-top: 3px;
+  }
+  & .ud-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    box-shadow: var(--shade);
+    overflow: hidden;
+  }
+  & header,
+  & .ud-tools,
+  & .ud-deleted {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 16px;
+  }
+  & header h2 span {
+    padding: 4px 9px;
+    border-radius: 10px;
+    font-size: 12px;
+    background: var(--accent-soft);
+    color: var(--ink-gold);
+  }
+  & header select {
+    width: auto;
+    font-size: 13px;
+    min-height: 40px;
+    font-weight: 650;
+  }
+  & .ud-tools {
+    padding-top: 0;
+  }
+  & .ud-tools label {
+    position: relative;
+    flex: 2 1 270px;
+  }
+  & .ud-tools svg {
+    position: absolute;
+    left: 14px;
+    color: var(--text-muted);
+  }
+  & .ud-tools input[type='search'] {
+    padding-left: 40px;
+    background: var(--surface-sunken);
+    font-size: 15px;
+  }
+  & .ud-tools select {
+    flex: 1 1 140px;
+    font-size: 14px;
+  }
+  & .ud-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    text-align: left;
+    gap: 10px;
+    border: 0;
+    border-top: 1px solid var(--border);
+    border-radius: 0;
+    padding: 16px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  & .ud-heading {
+    display: none;
+  }
+  & .ud-identity,
+  & .ud-city,
+  & .ud-use,
+  & .ud-use > *,
+  & .ud-state {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  & .ud-identity {
+    gap: 10px;
+  }
+  & .ud-identity b {
+    font-size: 14px;
+    letter-spacing: -0.02em;
+  }
+  & .ud-row:nth-child(odd) i {
+    background: #ffefcf;
+    color: #915810;
+  }
+  & small,
+  & .ud-city,
+  & .ud-seen {
+    font-size: 12px;
+    color: var(--text-muted);
+    font-weight: 550;
+  }
+  & .ud-state {
+    grid-column: 2;
+    grid-row: 1;
+    border-radius: 22px;
+    padding: 5px 9px;
+    background: #ffedce;
+    color: #89510c;
+    font-size: 11px;
+    justify-self: start;
+    font-weight: 750;
+  }
+  & .ud-state:before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    flex: none;
+  }
+  & [data-status='approved'] {
+    background: #d8f8ea;
+    color: #066445;
+  }
+  &
+    :is(
+      [data-status='blocked'],
+      [data-status='suspended'],
+      [data-status='rejected']
+    ) {
+    background: #ffe2e6;
+    color: #a01d37;
+  }
+  & .ud-use {
+    grid-column: 1/-1;
+    font-size: 12px;
+    gap: 14px;
+  }
+  & .ud-city {
+    grid-column: 1/-1;
+  }
+  & .ud-seen {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  & .ud-row > svg {
+    justify-self: end;
+    color: var(--text-muted);
+  }
+  & .ud-row:hover {
+    background: var(--surface-sunken);
+  }
+  & .ud-row:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -3px;
+  }
+  & .ud-deleted {
+    border-top: 1px solid var(--border);
+  }
+  & .ud-deleted button,
+  & .ud-blank button {
+    width: auto;
+  }
+  & .ud-blank {
+    display: grid;
+    justify-items: center;
+    gap: 12px;
+    padding: 32px 12px;
+  }
+}
+@container directory (min-width:600px) {
+  .desk51.sa .ud .ud-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .desk51.sa .ud .ud-stats button {
+    padding: 16px 12px;
+    gap: 9px;
+  }
+}
+@container directory (min-width:740px) {
+  .desk51.sa .ud {
+    & .ud-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1.35fr) minmax(
+          0,
+          1fr
+        ) minmax(0, 1fr) minmax(0, 1fr) 17px;
+      gap: 12px;
+      padding: 20px;
+    }
+    & .ud-grid > * {
+      grid-column: auto;
+      grid-row: auto;
+    }
+    & .ud-grid .ud-use,
+    & .ud-grid .ud-seen {
+      display: grid;
+      gap: 3px;
+    }
+    & .ud-seen span {
+      display: none;
+    }
+    & .ud-heading {
+      background: var(--surface-sunken);
+      color: var(--text-muted);
+      padding-block: 13px;
+      font-size: 11px;
+      letter-spacing: 0.045em;
+      text-transform: uppercase;
+      font-weight: 800;
+    }
+    & .ud-stats button {
+      padding: 20px;
+      gap: 14px;
+    }
+    & .ud-stats b {
+      font-size: 28px;
+    }
+    & .ud-stats i {
+      width: 46px;
+      height: 46px;
+    }
+    & header,
+    & .ud-tools {
+      padding-inline: 20px;
+    }
+  }
+}
+@container directory (max-width:350px) {
+  .desk51.sa .ud .ud-stats button {
+    padding: 11px 9px;
+    gap: 7px;
+    font-size: 11px;
+  }
+  .desk51.sa .ud i {
+    width: 32px;
+    height: 32px;
+  }
+  .desk51.sa .ud .ud-state {
+    max-width: 85px;
+  }
+}
