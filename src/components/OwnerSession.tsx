@@ -1,3 +1,5 @@
+import {DevicePermissions, setupDone} from './DevicePermissions'
+import {localAlertsAllowed} from '../lib/notifications'
 import {syncPush,pushReady,defaultMinutes} from '../lib/webPush'
 import { useEffect, useState, type ReactNode } from 'react';
 import { usePreferences } from '../context/PreferencesContext';
@@ -15,7 +17,7 @@ import { Outlet } from 'react-router-dom';
 
 export const minutes = defaultMinutes;
 export async function remind(owner: string, lang: string) {
-  if(pushReady(owner))return;
+  if(!localAlertsAllowed()||pushReady(owner))return;
   if (
     !supabase ||
     getNotificationStatus() !== 'granted' ||
@@ -82,6 +84,8 @@ export function OwnerSession({ children }: { children?: ReactNode }) {
   const [issue, error] = useState(''),
     [ready, enable] = useState(false);
   const id = user?.id;
+  const [configured,finishSetup]=useState(()=>!!id&&setupDone(id))
+
   useEffect(() => {
     if (!id) return;
     let active = true;
@@ -108,7 +112,7 @@ export function OwnerSession({ children }: { children?: ReactNode }) {
     };
   }, [id]);
   useEffect(() => {
-    if (!ready || !id) return;
+    if (!ready || !id || !configured) return;
     let retired = false,
       last = 0;
     const storage = () =>
@@ -159,7 +163,7 @@ export function OwnerSession({ children }: { children?: ReactNode }) {
       window.removeEventListener('focus', tick);
       window.removeEventListener('safarbook:storage-error', storage);
     };
-  }, [ready, id, lang, t, showToast]);
+  }, [ready, id, lang, t, showToast,configured]);
   if (issue)
     return (
       <main className="grid min-h-dvh place-items-center p-5">
@@ -182,6 +186,7 @@ export function OwnerSession({ children }: { children?: ReactNode }) {
         {t.auth.checkingSession}
       </div>
     );
+  if(id&&!configured)return <DevicePermissions owner={id} onFinish={()=>finishSetup(true)} />
   return children ?? <Outlet />;
 }
 

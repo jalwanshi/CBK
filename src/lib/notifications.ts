@@ -1,3 +1,14 @@
+import { vaultOwner } from './localVault';
+
+// Browser permission is shared by users of this origin. Keep automatic local
+// reminders opt-in for each account on shared devices.
+export function setLocalAlerts(enabled:boolean, owner=vaultOwner()){
+ if(!owner || owner!==vaultOwner())return
+ try{localStorage.setItem('sb.alerts.v1.'+owner,enabled?'on':'off')}catch{}
+}
+export function localAlertsAllowed(){
+ try{return localStorage.getItem('sb.alerts.v1.'+vaultOwner())!=='off'}catch{return true}
+}
 export type NotificationStatus = NotificationPermission | 'unsupported';
 
 const PROMPT_DISMISSED_KEY = 'safarbook.notifications.dismissed.v1';
@@ -46,7 +57,9 @@ export function dismissNotificationPrompt(storage?: StorageLike): void {
 export async function requestNotificationAccess(): Promise<NotificationStatus> {
   if (!isNotificationSupported()) return 'unsupported';
   try {
+    const owner=vaultOwner()
     const result = await window.Notification.requestPermission();
+    if(result==='granted')setLocalAlerts(true,owner)
     return result;
   } catch {
     return getNotificationStatus();
@@ -144,7 +157,7 @@ export interface ReminderDigestInput {
 export async function checkAndNotifyOwnerReminders(
   input: ReminderDigestInput,
 ): Promise<number> {
-  if (getNotificationStatus() !== 'granted') return 0;
+  if (!localAlertsAllowed() || getNotificationStatus() !== 'granted') return 0;
 
   let sentCount = 0;
 
