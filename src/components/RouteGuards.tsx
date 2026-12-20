@@ -5,22 +5,11 @@ import { useAuth } from '../context/AuthContext';
 import { usePreferences } from '../context/PreferencesContext';
 import { diagnoseAuthError } from '../lib/authErrors';
 import { isSupabaseConfigured } from '../lib/supabase';
-import { BrandIcon } from './BrandLogo';
+import { Launch } from './LockScreen';
 import { ErrorState } from './StateView';
 
 export function FullScreenSplash({ label }: { label?: string }) {
-  return (
-    <div className="journey-splash flex min-h-dvh flex-col items-center justify-center bg-gradient-to-b from-[#071426] via-[#0B1F3A] to-[#11294B] px-6 text-white">
-      <div className="flex flex-col items-center gap-4 text-center">
-        <BrandIcon className="h-16 w-16 rounded-2xl shadow-lg ring-2 ring-[#DDAA45]/40" />
-        <p className="font-heading text-xl font-bold tracking-tight text-white">SafarBook</p>
-        <div className="h-1.5 w-32 overflow-hidden rounded-full bg-white/15">
-          <div className="sb-splash h-full w-1/2 rounded-full bg-[#DDAA45]" />
-        </div>
-        {label ? <p className="text-xs font-medium text-slate-300">{label}</p> : null}
-      </div>
-    </div>
-  );
+  return <Launch label={label} />;
 }
 
 function FullScreenCenter({ children }: { children: React.ReactNode }) {
@@ -71,7 +60,13 @@ export function RequireAuth() {
 }
 
 export function RequireProfile() {
-  const { profileLoading, profileError, isProfileComplete, refreshProfile, signOut } = useAuth();
+  const {
+    profileLoading,
+    profileError,
+    isProfileComplete,
+    refreshProfile,
+    signOut,
+  } = useAuth();
   const { t } = usePreferences();
 
   if (profileLoading) {

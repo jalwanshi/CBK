@@ -1,4 +1,12 @@
-import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react';
+import { LockScreen, Launch, pinHint } from './LockScreen';
+import {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+  type ReactNode,
+} from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { compressImageFile } from '../lib/media';
 import { supabase } from '../lib/supabase';
@@ -39,20 +47,30 @@ export async function portal<T = boolean>(
   if (error) throw Error(error.message);
   return data as T;
 }
-const Ctx = createContext<{ me: Access; refresh: () => Promise<void>; lock: () => void } | null>(
-  null,
-);
+const Ctx = createContext<{
+  me: Access;
+  refresh: () => Promise<void>;
+  lock: () => void;
+} | null>(null);
 export const useAccess = () => useContext(Ctx)!;
 const resume = 'sb.review.v51';
 export function rememberReview(owner: string, booking?: string) {
-  sessionStorage.setItem(resume, JSON.stringify({ owner, booking, time: Date.now() }));
+  sessionStorage.setItem(
+    resume,
+    JSON.stringify({ owner, booking, time: Date.now() }),
+  );
 }
 function destination(uid: string) {
   try {
     const r = JSON.parse(sessionStorage.getItem(resume) || 'null');
-    if (r?.owner === uid && Date.now() - r.time < 300000 && Date.now() >= r.time) {
+    if (
+      r?.owner === uid &&
+      Date.now() - r.time < 300000 &&
+      Date.now() >= r.time
+    ) {
       if (!r.booking) return '/settings?review=reset';
-      if (/^[a-f0-9-]{36}$/i.test(r.booking)) return '/bookings/' + r.booking + '?review=trip';
+      if (/^[a-f0-9-]{36}$/i.test(r.booking))
+        return '/bookings/' + r.booking + '?review=trip';
     }
   } catch {
     /* normal navigation */
@@ -61,7 +79,9 @@ function destination(uid: string) {
 }
 export function useReview(mode: string) {
   const loc = useLocation();
-  const [open] = useState(() => new URLSearchParams(loc.search).get('review') === mode);
+  const [open] = useState(
+    () => new URLSearchParams(loc.search).get('review') === mode,
+  );
   useEffect(() => {
     if (open) {
       sessionStorage.removeItem(resume);
@@ -75,7 +95,11 @@ function Frame({ children }: { children: ReactNode }) {
   return (
     <main className="desk51 frame51">
       <div>
-        <img alt="SafarBook" width="146" src="/brand/generated/logo-light.png" />
+        <img
+          alt="SafarBook"
+          width="146"
+          src="/brand/generated/logo-light.png"
+        />
         {children}
         <button onClick={() => void signOut()}>
           <Icon name="logout" />
@@ -85,7 +109,15 @@ function Frame({ children }: { children: ReactNode }) {
     </main>
   );
 }
-function Digits({ value, set, label }: { value: string; set: (x: string) => void; label: string }) {
+function Digits({
+  value,
+  set,
+  label,
+}: {
+  value: string;
+  set: (x: string) => void;
+  label: string;
+}) {
   return (
     <input
       required
@@ -102,7 +134,7 @@ function Digits({ value, set, label }: { value: string; set: (x: string) => void
     />
   );
 }
-function PIN({ unlock }: { unlock?: () => void }) {
+function PIN() {
   const { signInWithGoogle, user } = useAuth();
   const { me, refresh, lock } = useAccess();
   const [pin, set] = useState(''),
@@ -115,15 +147,18 @@ function PIN({ unlock }: { unlock?: () => void }) {
     wait(true);
     msg('');
     try {
-      if (!unlock && !remove && (/^(\d)\1{3}$/.test(pin) || ['1234', '4321'].includes(pin)))
+      if (
+        !remove &&
+        (/^(\d)\1{3}$/.test(pin) || ['1234', '4321'].includes(pin))
+      )
         throw Error('Choose a less predictable PIN');
-      if (!unlock && !remove && pin !== confirm) throw Error('PINs do not match');
-      const ok = await portal<true | { locked: boolean }>(unlock ? 'pin' : 'change_pin', {
+      if (!remove && pin !== confirm) throw Error('PINs do not match');
+      const ok = await portal<true | { locked: boolean }>('change_pin', {
         value: remove ? '' : pin,
       });
-      if (ok !== true) throw Error(ok.locked ? 'Try again after 15 minutes' : 'Incorrect PIN');
-      if (unlock) unlock();
-      else {
+      if (ok !== true)
+        throw Error(ok.locked ? 'Try again after 15 minutes' : 'Incorrect PIN');
+      {
         toggle(false);
         await refresh();
         msg(remove ? 'MPIN disabled' : 'MPIN saved');
@@ -142,7 +177,12 @@ function PIN({ unlock }: { unlock?: () => void }) {
       await signInWithGoogle();
       return;
     }
-    if (!window.confirm('Verify with the same Google account to remove your MPIN?')) return;
+    if (
+      !window.confirm(
+        'Verify with the same Google account to remove your MPIN?',
+      )
+    )
+      return;
     sessionStorage.setItem(
       'recover51',
       JSON.stringify({
@@ -156,22 +196,21 @@ function PIN({ unlock }: { unlock?: () => void }) {
     <section className="box51">
       <h2>
         <Icon name="shield" />
-        {unlock ? 'Unlock SafarBook' : '4-digit MPIN'}
+        4-digit MPIN
       </h2>
       <p>
-        {unlock
-          ? 'Enter your MPIN to continue online.'
-          : 'Optional app lock on launch and after 5 minutes away. Unlocking needs internet.'}
+        Optional app lock on launch and after 5 minutes away. Unlocking needs
+        internet.
       </p>
-      {!unlock && (
+      {
         <div className="row51">
           <button onClick={() => toggle(!edit)}>
             {edit ? 'Close' : me.pin ? 'Change PIN' : 'Set PIN'}
           </button>
           {me.pin && <button onClick={lock}>Lock now</button>}
         </div>
-      )}
-      {(unlock || edit) && (
+      }
+      {edit && (
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -179,22 +218,24 @@ function PIN({ unlock }: { unlock?: () => void }) {
           }}
         >
           <Digits label="MPIN" value={pin} set={set} />
-          {!unlock && <Digits label="Repeat" value={confirm} set={repeat} />}
+          {<Digits label="Repeat" value={confirm} set={repeat} />}
           <button className="gold51" disabled={busy}>
-            {unlock ? 'Unlock' : 'Save MPIN'}
+            Save MPIN
           </button>
-          {!unlock && me.pin && (
-            <button type="button" disabled={busy} onClick={() => void run(true)}>
+          {me.pin && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void run(true)}
+            >
               Disable MPIN
             </button>
           )}
         </form>
       )}
       {err && <p role="alert">{err}</p>}
-      {(unlock || err.includes('Sign in')) && (
-        <button onClick={() => void recover()}>
-          {unlock ? 'Forgot MPIN? Verify with Google' : 'Verify again with Google'}
-        </button>
+      {err.includes('Sign in') && (
+        <button onClick={() => void recover()}>Verify again with Google</button>
       )}
     </section>
   );
@@ -202,6 +243,7 @@ function PIN({ unlock }: { unlock?: () => void }) {
 export function AccessGate({ children }: { children: ReactNode }) {
   const { user, signOut, isProfileComplete, profileLoading } = useAuth();
   const uid = user!.id;
+  const [knownPin] = useState(() => pinHint(uid));
   const loc = useLocation();
   const [me, set] = useState<Access>(),
     [err, error] = useState(''),
@@ -210,8 +252,16 @@ export function AccessGate({ children }: { children: ReactNode }) {
     try {
       let data: Access;
       if (!navigator.onLine) {
-        const local = await readLocal<{ until: number; data: Access }>('access51', uid);
-        if (!local || local.until < Date.now() || local.data.pin)
+        const local = await readLocal<{ until: number; data: Access }>(
+          'access51',
+          uid,
+        );
+        if (
+          pinHint(uid) ||
+          !local ||
+          local.until < Date.now() ||
+          local.data.pin
+        )
           throw Error('Reconnect to verify your account');
         data = local.data;
       } else {
@@ -220,8 +270,11 @@ export function AccessGate({ children }: { children: ReactNode }) {
           await signOut();
           return;
         }
-        if (!data?.state || !Array.isArray(data.disabled)) throw Error('Account check unavailable');
-        const recovery = JSON.parse(sessionStorage.getItem('recover51') || 'null');
+        if (!data?.state || !Array.isArray(data.disabled))
+          throw Error('Account check unavailable');
+        const recovery = JSON.parse(
+          sessionStorage.getItem('recover51') || 'null',
+        );
         if (recovery) {
           sessionStorage.removeItem('recover51');
           if (
@@ -234,6 +287,8 @@ export function AccessGate({ children }: { children: ReactNode }) {
             data.pin = false;
           }
         }
+        pinHint(uid, data.pin);
+        if (!data.pin) unlock(false);
         await storeLocal(
           'access51',
           !data.pin && !data.admin && data.state === 'approved'
@@ -286,26 +341,39 @@ export function AccessGate({ children }: { children: ReactNode }) {
       window.removeEventListener('online', refresh);
     };
   }, [refresh]);
+  const restricted =
+    me && ['maintenance', 'suspended', 'blocked', 'closed'].includes(me.state);
+  if (!open && !restricted && (me ? me.pin : knownPin && !err))
+    return (
+      <LockScreen
+        ready={!!me}
+        verify={async (value) => {
+          const result = await portal<true | { locked: boolean }>('pin', {
+            value,
+          });
+          if (result !== true)
+            throw Error(
+              result.locked ? 'Try again after 15 minutes' : 'Incorrect MPIN',
+            );
+        }}
+        onUnlock={() => unlock(true)}
+      />
+    );
+  if (!me && !err) return <Launch />;
   if (!me)
     return (
       <Frame>
-        <p>{err || 'Checking access…'}</p>
+        <p>{err}</p>
         {err && <button onClick={() => void refresh()}>Retry</button>}
       </Frame>
     );
   let content = children;
-  if (['maintenance', 'suspended', 'blocked', 'closed'].includes(me.state))
+  if (restricted)
     content = (
       <Frame>
         <h1>{me.state}</h1>
         <p>{me.note || me.banner}</p>
         <button onClick={() => void refresh()}>Refresh status</button>
-      </Frame>
-    );
-  else if (me.pin && !open)
-    content = (
-      <Frame>
-        <PIN unlock={() => unlock(true)} />
       </Frame>
     );
   else if (!me.admin && me.minimum > 51)
@@ -324,7 +392,11 @@ export function AccessGate({ children }: { children: ReactNode }) {
         </button>
       </Frame>
     );
-  else if (!profileLoading && isProfileComplete && loc.pathname !== '/profile') {
+  else if (
+    !profileLoading &&
+    isProfileComplete &&
+    loc.pathname !== '/profile'
+  ) {
     const dest =
       loc.pathname === '/'
         ? sessionStorage.getItem('pinSettings') === uid
@@ -356,7 +428,11 @@ export function AccessGate({ children }: { children: ReactNode }) {
         </Frame>
       );
   }
-  return <Ctx.Provider value={{ me, refresh, lock: () => unlock(false) }}>{content}</Ctx.Provider>;
+  return (
+    <Ctx.Provider value={{ me, refresh, lock: () => unlock(false) }}>
+      {content}
+    </Ctx.Provider>
+  );
 }
 function Verification() {
   const { me, refresh } = useAccess();
@@ -371,15 +447,25 @@ function Verification() {
     wait(true);
     msg('');
     try {
-      if (file.size > 3145728 || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type))
+      if (
+        file.size > 3145728 ||
+        !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)
+      )
         throw Error('JPG, PNG or WebP under 3 MB required');
       const b = supabase.storage.from('proof51'),
         path = user.id + '/' + me.code;
-      const compressed = await compressImageFile(file, { maxDimension: 1600, maxBytes: 650000 });
-      const upload = () => b.upload(path, compressed.blob, { contentType: compressed.contentType });
+      const compressed = await compressImageFile(file, {
+        maxDimension: 1600,
+        maxBytes: 650000,
+      });
+      const upload = () =>
+        b.upload(path, compressed.blob, {
+          contentType: compressed.contentType,
+        });
       const uploaded = await upload();
       if (uploaded.error) {
-        if (!/already exists|duplicate/i.test(uploaded.error.message)) throw uploaded.error;
+        if (!/already exists|duplicate/i.test(uploaded.error.message))
+          throw uploaded.error;
         const gone = await b.remove([path]);
         if (gone.error) throw gone.error;
         const second = await upload();
@@ -437,8 +523,9 @@ function Verification() {
               onChange={(e) => set(e.target.value)}
             />
             <p>
-              Upload a vehicle photo with the code above on paper, or business proof. Mask personal
-              numbers, addresses and customer details. A photo alone cannot prove ownership.
+              Upload a vehicle photo with the code above on paper, or business
+              proof. Mask personal numbers, addresses and customer details. A
+              photo alone cannot prove ownership.
             </p>
             <input
               type="file"
@@ -447,7 +534,8 @@ function Verification() {
               onChange={(e) => pick(e.target.files?.[0])}
             />
             <label>
-              <input type="checkbox" required /> Share this proof privately for admin review.
+              <input type="checkbox" required /> Share this proof privately for
+              admin review.
             </label>
             <button className="gold51" disabled={busy}>
               Submit for approval
@@ -541,7 +629,10 @@ export function AccessBanner() {
             : lang === 'hi'
               ? 'व्यवसाय सत्यापित करें'
               : 'Verify business'}{' '}
-          · {me.original === 'pending' ? 'Under review' : formatDateTimeIST(me.deadline)}
+          ·{' '}
+          {me.original === 'pending'
+            ? 'Under review'
+            : formatDateTimeIST(me.deadline)}
         </Link>
       )}
     </div>
