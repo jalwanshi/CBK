@@ -1,0 +1,513 @@
+#bill-sheet.sb-invoice {
+  --ink: #0b203b;
+  --muted: #50627a;
+  --line: #dae3ee;
+  --soft: #f2f6fb;
+  --gold: #edbd62;
+  --pad: 26px;
+  container: paper / inline-size;
+  color-scheme: light;
+  background: white;
+  color: var(--ink);
+  width: 100%;
+  max-width: 210mm;
+  margin-inline: auto;
+  line-height: 1.48;
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--line);
+  border-radius: 19px;
+  box-shadow: 0 14px 44px -24px #0b203b55;
+  & * {
+    min-width: 0;
+  }
+  & p {
+    color: var(--muted);
+    font-size: 0.94em;
+  }
+  & strong,
+  & b {
+    font-weight: 800;
+  }
+  & header {
+    display: flex;
+    isolation: isolate;
+    position: relative;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    padding: var(--pad);
+    background: linear-gradient(116deg, #081c35, #143760);
+    color: white;
+    border-bottom: 3px solid var(--gold);
+    overflow: hidden;
+  }
+  & .iv-lines {
+    position: absolute;
+    z-index: -1;
+    height: 120%;
+    right: 0;
+    bottom: 0;
+    color: #f6d593;
+    opacity: 0.22;
+    pointer-events: none;
+  }
+  & .iv-identity {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+  }
+  & .iv-identity img,
+  & .iv-mono {
+    width: 58px;
+    height: 58px;
+    border-radius: 16px;
+    flex: none;
+    object-fit: contain;
+    padding: 5px;
+    background: white;
+  }
+  & .iv-mono {
+    display: grid;
+    place-items: center;
+    background: #ffffff0d;
+    border: 1px solid #edbd62a6;
+    color: var(--gold);
+    font:
+      700 32px Georgia,
+      serif;
+  }
+  & h1 {
+    font-size: 1.58em;
+    font-weight: 800;
+    margin-bottom: 4px;
+    letter-spacing: -0.035em;
+    color: inherit;
+  }
+  & header p {
+    font-size: 0.89em;
+    color: #dfebfa;
+  }
+  & header aside {
+    flex: none;
+    max-width: 38%;
+    text-align: right;
+  }
+  & header aside strong {
+    display: block;
+    font-size: 1.65em;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.16;
+    color: #ffda91;
+  }
+  & header aside span {
+    display: inline-block;
+    margin-top: 8px;
+    font-size: 0.8em;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-weight: 700;
+    color: white;
+  }
+  & .iv-meta {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+    padding: 15px var(--pad);
+    gap: 12px;
+    background: #fbf8f1;
+    border-bottom: 1px solid #ede6d6;
+  }
+  & small,
+  & h2 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    text-transform: uppercase;
+    font-size: 0.8em;
+    letter-spacing: 0.075em;
+    font-weight: 800;
+    line-height: 1.35;
+    margin: 0 0 6px;
+    color: var(--muted);
+  }
+  & small {
+    margin-bottom: 3px;
+    color: #77613c;
+  }
+  & svg {
+    flex: none;
+  }
+  & h2 svg {
+    color: #a26b18;
+  }
+  & .iv-body {
+    padding: 0 var(--pad) 14px;
+  }
+  & .iv-body > section {
+    margin-top: 20px;
+  }
+  & .iv-details,
+  & .iv-notes,
+  & .iv-money,
+  & footer {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 22px;
+  }
+  & .iv-details > div + div {
+    padding-left: 20px;
+    border-left: 1px solid var(--line);
+  }
+  & .iv-details strong,
+  & .iv-route strong {
+    font-size: 1.09em;
+    letter-spacing: -0.017em;
+  }
+  & .iv-details p,
+  & .iv-route p {
+    margin-top: 3px;
+  }
+  & .iv-car {
+    float: right;
+    width: 26%;
+    border-radius: 9px;
+    margin-left: 5px;
+    max-height: 64px;
+    object-fit: contain;
+  }
+  & .iv-route,
+  & .iv-upi {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    border-radius: 13px;
+    background: var(--soft);
+    padding: 14px;
+  }
+  & .iv-route > svg {
+    color: #976319;
+  }
+  & .iv-items h2 {
+    margin-bottom: 9px;
+  }
+  & .iv-items table {
+    border-collapse: separate;
+    border-spacing: 0;
+    width: 100%;
+    font-size: 1em;
+  }
+  & th,
+  & td {
+    padding: 8px 13px;
+    text-align: left;
+    border-bottom: 1px solid var(--line);
+  }
+  & th:last-child,
+  & td:last-child {
+    text-align: right;
+    width: 32%;
+    font-weight: 750;
+  }
+  & thead th {
+    background: #183451;
+    color: white;
+    font-size: 0.84em;
+    letter-spacing: 0.04em;
+    padding-block: 9px;
+  }
+  & th:first-child {
+    border-radius: 9px 0 0 9px;
+  }
+  & th:last-child {
+    border-radius: 0 9px 9px 0;
+  }
+  & td span + span {
+    color: var(--muted);
+    font-size: 0.88em;
+    display: block;
+  }
+  & tr:last-child td {
+    background: #fff5df;
+    color: var(--ink);
+    font-size: 1.12em;
+    border: 0;
+    padding-block: 11px;
+  }
+  & .iv-words {
+    font-size: 0.84em;
+    margin: 7px 0;
+  }
+  & .iv-money {
+    align-items: start;
+    grid-template-columns: 1fr 0.94fr;
+  }
+  & .iv-money li {
+    padding: 6px 0;
+    border-bottom: 1px dashed var(--line);
+    font-size: 0.88em;
+    break-inside: avoid;
+  }
+  & .iv-money aside {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+    padding-top: 9px;
+    break-inside: avoid;
+  }
+  & .iv-money aside p,
+  & .iv-due {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    padding: 3px 12px;
+  }
+  & .iv-money aside p span {
+    flex: 1;
+  }
+  & .iv-money aside p b {
+    color: var(--ink);
+  }
+  & .iv-due {
+    background: var(--ink);
+    font-weight: 700;
+    color: white;
+    margin-top: 9px;
+    padding: 12px;
+  }
+  & .iv-due strong {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: #ffda91;
+    font-size: 1.35em;
+    letter-spacing: -0.03em;
+  }
+  & .iv-due[data-paid='true'] {
+    background: #e6f7f0;
+    color: #12593e;
+  }
+  & .iv-due[data-paid='true'] strong {
+    color: #096346;
+  }
+  & .iv-upi {
+    padding: 10px;
+    background: white;
+    border: 1px solid var(--line);
+  }
+  & .iv-upi img {
+    width: 108px;
+    height: 108px;
+    flex: none;
+    image-rendering: pixelated;
+  }
+  & .iv-upi strong {
+    font-size: 1.35em;
+  }
+  & .iv-notes {
+    padding-top: 14px;
+    border-top: 1px dashed var(--line);
+    font-size: 0.93em;
+    white-space: pre-line;
+  }
+  & .iv-notes > div:only-child {
+    grid-column: 1/-1;
+  }
+  & footer {
+    font-size: 0.85em;
+    text-align: center;
+    align-items: start;
+    color: var(--muted);
+    margin: 18px 0 14px;
+  }
+  & footer > div > div {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 6px;
+    height: 50px;
+    max-width: 180px;
+    border-bottom: 1px solid #9daaba;
+  }
+  & footer img {
+    object-fit: contain;
+    height: 45px;
+    max-width: 100%;
+  }
+  & .iv-end {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    border-top: 1px solid var(--line);
+    padding-top: 12px;
+  }
+  & .iv-end span {
+    border-radius: 20px;
+    padding: 5px 11px;
+    font-size: 0.8em;
+    font-weight: 750;
+  }
+  & .iv-end img {
+    width: 105px;
+    flex: none;
+  }
+}
+@media screen {
+  @container paper (max-width:560px) {
+    #bill-sheet.sb-invoice {
+      & header,
+      & .iv-body,
+      & .iv-meta {
+        --pad: 15px;
+        font-size: 12px;
+      }
+      & header {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 13px;
+        padding-top: 18px;
+      }
+      & header aside {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        text-align: left;
+        max-width: none;
+        gap: 8px;
+        padding-top: 11px;
+        border-top: 1px solid #ffffff29;
+      }
+      & header aside strong {
+        font-size: 1.28em;
+      }
+      & header aside span {
+        margin: 0;
+      }
+      & .iv-identity {
+        gap: 11px;
+      }
+      & .iv-identity img,
+      & .iv-mono {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        font-size: 25px;
+      }
+      & .iv-meta {
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        padding-block: 12px;
+      }
+      & .iv-details,
+      & footer {
+        gap: 10px;
+      }
+      & .iv-details > div + div {
+        padding-left: 10px;
+      }
+      & .iv-car {
+        float: none;
+        width: 55px;
+        margin: 0 0 6px;
+      }
+      & .iv-money,
+      & .iv-notes {
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+      & .iv-route,
+      & .iv-upi {
+        padding: 10px;
+        gap: 10px;
+      }
+      & .iv-body > section {
+        margin-top: 15px;
+      }
+      & th,
+      & td {
+        padding: 7px;
+      }
+      & .iv-upi img {
+        width: 92px;
+        height: 92px;
+      }
+    }
+  }
+}
+@media print {
+  #bill-sheet.sb-invoice {
+    --pad: 16px;
+    overflow: visible;
+    container-type: normal;
+    border-radius: 0;
+    color: var(--ink) !important;
+    & * {
+      color: inherit !important;
+      animation: none !important;
+    }
+    & header {
+      background: white;
+      border-bottom: 2px solid #c49843 !important;
+      color: var(--ink) !important;
+      padding: 8px 0 12px;
+    }
+    & .iv-mono {
+      border: 2px solid #183451 !important;
+    }
+    & .iv-lines {
+      display: none;
+    }
+    & .iv-body {
+      padding: 0;
+    }
+    & .iv-body > section {
+      margin-top: 12px;
+    }
+    & .iv-meta {
+      padding-block: 10px;
+    }
+    & .iv-route {
+      padding: 9px;
+    }
+    & th,
+    & td,
+    & thead th {
+      padding: 5px 10px;
+    }
+    & thead th,
+    & .iv-due {
+      background: #e4eaf1 !important;
+      border-bottom: 1px solid #203957 !important;
+    }
+    & .iv-due {
+      padding: 8px;
+    }
+    & .iv-details,
+    & .iv-upi,
+    & footer,
+    & .iv-route,
+    & .iv-end {
+      break-inside: avoid;
+    }
+    & .iv-upi img {
+      width: 25mm;
+      height: 25mm;
+    }
+    & footer {
+      margin: 8px 0;
+    }
+    & .iv-end {
+      padding-top: 7px;
+    }
+    & .iv-words {
+      break-before: avoid;
+    }
+  }
+}
