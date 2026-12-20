@@ -154,7 +154,7 @@ export function computeDashboardMetrics(params: {
       }
 
       bookedFareP += toPaise(fin.grandTotalPayable);
-      outstandingP += toPaise(fin.totalOutstanding);
+      if (jStatus === 'completed') outstandingP += toPaise(fin.totalOutstanding);
       bookingFeeRevenueP += toPaise(fin.bookingFeePayments);
 
       if (jStatus === 'completed') {
@@ -325,13 +325,13 @@ export function buildFinancialReport(params: {
       rangesOverlap(b.start_at, b.end_at, rangeStartIso, rangeEndIso)
     ) {
       totalBookedP += toPaise(fin.grandTotalPayable);
-      outstandingP += toPaise(fin.totalOutstanding);
+      if (jStatus === 'completed') outstandingP += toPaise(fin.totalOutstanding);
       assignedIds(b).forEach((id) => {
         const row = rowMap.get(id);
         if (row) row.tripCount++;
       });
       assign('bookedP', toPaise(fin.grandTotalPayable));
-      assign('outstandingP', toPaise(fin.totalOutstanding));
+      if (jStatus === 'completed') assign('outstandingP', toPaise(fin.totalOutstanding));
     }
 
     // 3. Earned revenue recognition on journey completion date (excluding GST)

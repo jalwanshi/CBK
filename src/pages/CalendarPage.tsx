@@ -8,11 +8,7 @@ import { StartTripModal } from '../components/StartTripModal';
 import { ErrorState, LoadingState } from '../components/StateView';
 import { useAuth } from '../context/AuthContext';
 import { usePreferences } from '../context/PreferencesContext';
-import {
-  buildBillWhatsAppSummary,
-  buildWhatsAppUrl,
-  classifyBillCategory,
-} from '../lib/billLinks';
+import { buildBillWhatsAppSummary, buildWhatsAppUrl, classifyBillCategory } from '../lib/billLinks';
 import { type BookingSlot } from '../lib/bookingAvailability';
 import {
   addDaysYmd,
@@ -32,19 +28,10 @@ import {
   bookingTotal,
 } from '../lib/customerBalance';
 import { formatTripDateSpan, formatTripScheduleSpan } from '../lib/dateRangeIst';
-import {
-  formatDateDDMMMYYYY,
-  formatINR,
-  toISTDateInput,
-  toTelHref,
-} from '../lib/format';
+import { formatDateDDMMMYYYY, formatINR, toISTDateInput, toTelHref } from '../lib/format';
 import { BOOKING_STATUS_COLORS } from '../lib/statusColors';
 import { supabase } from '../lib/supabase';
-import type {
-  BookingStatus,
-  BookingWithRelations,
-  Vehicle,
-} from '../types/database';
+import type { BookingStatus, BookingWithRelations, Vehicle } from '../types/database';
 
 type CalendarBooking = BookingSlot & BookingWithRelations;
 type CalendarViewMode = 'month' | 'week' | 'day' | 'list';
@@ -57,13 +44,16 @@ export function CalendarPage() {
   const { t } = usePreferences();
 
   const todayYmd = useMemo(() => toISTDateInput(), []);
-  const requested=new URLSearchParams(window.location.search).get('day')||''
-  const openingDay=/^20\d{2}-\d{2}-\d{2}$/.test(requested)&&Number.isFinite(Date.parse(requested))&&new Date(requested).toISOString().slice(0,10)===requested?requested:todayYmd
+  const requested = new URLSearchParams(window.location.search).get('day') || '';
+  const openingDay =
+    /^20\d{2}-\d{2}-\d{2}$/.test(requested) &&
+    Number.isFinite(Date.parse(requested)) &&
+    new Date(requested).toISOString().slice(0, 10) === requested
+      ? requested
+      : todayYmd;
   const [viewMode, setViewMode] = useState<CalendarViewMode>('month');
   const [viewYear, setViewYear] = useState(() => Number(openingDay.slice(0, 4)));
-  const [viewMonth0, setViewMonth0] = useState(
-    () => Number(openingDay.slice(5, 7)) - 1,
-  );
+  const [viewMonth0, setViewMonth0] = useState(() => Number(openingDay.slice(5, 7)) - 1);
   const [selectedYmd, setSelectedYmd] = useState(openingDay);
   const [hoveredYmd, setHoveredYmd] = useState<string | null>(null);
   const [vehicleFilter, setVehicleFilter] = useState<string>('all');
@@ -72,8 +62,7 @@ export function CalendarPage() {
   const [bookings, setBookings] = useState<CalendarBooking[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [startTripTarget, setStartTripTarget] =
-    useState<BookingWithRelations | null>(null);
+  const [startTripTarget, setStartTripTarget] = useState<BookingWithRelations | null>(null);
   const [mobileDaySheetOpen, setMobileDaySheetOpen] = useState(false);
   const swipeStartXRef = useRef<number | null>(null);
 
@@ -84,10 +73,7 @@ export function CalendarPage() {
     try {
       const [vRes, bRes] = await Promise.all([
         supabase.from('vehicles').select('*').order('name', { ascending: true }),
-        supabase
-          .from('bookings')
-          .select(CALENDAR_SELECT)
-          .order('start_at', { ascending: true }),
+        supabase.from('bookings').select(CALENDAR_SELECT).order('start_at', { ascending: true }),
       ]);
 
       if (vRes.error) {
@@ -115,20 +101,24 @@ export function CalendarPage() {
     void loadData();
   }, [loadData]);
 
-  const activeVehicles = useMemo(
-    () => vehicles.filter((v) => v.active),
-    [vehicles],
-  );
+  const activeVehicles = useMemo(() => vehicles.filter((v) => v.active), [vehicles]);
 
   const filteredBookings = useMemo(() => {
     if (vehicleFilter === 'all') return bookings;
-    return bookings.filter(b=>b.vehicle_id===vehicleFilter || b.booking_vehicles?.some(v=>v.vehicle_id===vehicleFilter)).map(b=>({...b,vehicle_id:vehicleFilter,vehicle:vehicles.find(v=>v.id===vehicleFilter)??b.vehicle}));
-  }, [bookings, vehicleFilter,vehicles]);
+    return bookings
+      .filter(
+        (b) =>
+          b.vehicle_id === vehicleFilter ||
+          b.booking_vehicles?.some((v) => v.vehicle_id === vehicleFilter),
+      )
+      .map((b) => ({
+        ...b,
+        vehicle_id: vehicleFilter,
+        vehicle: vehicles.find((v) => v.id === vehicleFilter) ?? b.vehicle,
+      }));
+  }, [bookings, vehicleFilter, vehicles]);
 
-  const monthCells = useMemo(
-    () => getMonthGridCells(viewYear, viewMonth0),
-    [viewYear, viewMonth0],
-  );
+  const monthCells = useMemo(() => getMonthGridCells(viewYear, viewMonth0), [viewYear, viewMonth0]);
 
   const indicatorsByYmd = useMemo(() => {
     const map = new Map<string, CalendarBooking[]>();
@@ -145,10 +135,9 @@ export function CalendarPage() {
 
   const monthPendingTotal = useMemo(
     () =>
-      monthStats.activeBookings.reduce(
-        (sum, b) => sum + Math.max(0, bookingBalance(b)),
-        0,
-      ),
+      monthStats.activeBookings
+        .filter((b) => b.status === 'completed')
+        .reduce((sum, b) => sum + Math.max(0, bookingBalance(b)), 0),
     [monthStats.activeBookings],
   );
 
@@ -190,11 +179,9 @@ export function CalendarPage() {
   }
 
   const monthTitle = `${t.calendar.monthNames[viewMonth0]} ${viewYear}`;
-  const selectedWeekdayLabel =
-    t.calendar.weekdaysShort[weekdayIndexOfYmd(selectedYmd)] ?? '';
+  const selectedWeekdayLabel = t.calendar.weekdaysShort[weekdayIndexOfYmd(selectedYmd)] ?? '';
   const selectedDateFormatted = formatDateDDMMMYYYY(selectedYmd);
-  const businessName =
-    profile?.business_name?.trim() || profile?.full_name?.trim() || t.appName;
+  const businessName = profile?.business_name?.trim() || profile?.full_name?.trim() || t.appName;
 
   const topBookAction = (
     <Link
@@ -320,9 +307,7 @@ export function CalendarPage() {
                     businessName,
                     billNo: b.bill_no ?? b.id.slice(0, 6),
                     customerName: b.customer?.name ?? 'Customer',
-                    vehicleLabel: b.vehicle
-                      ? `${b.vehicle.name} (${b.vehicle.reg_number})`
-                      : 'Car',
+                    vehicleLabel: b.vehicle ? `${b.vehicle.name} (${b.vehicle.reg_number})` : 'Car',
                     startAt: b.start_at,
                     endAt: b.end_at,
                     pickup: b.pickup,
@@ -356,20 +341,19 @@ export function CalendarPage() {
                           {b.customer?.name ?? '—'}
                         </p>
                         <p className="break-words leading-snug font-medium text-[var(--text-muted)]">
-                          {b.vehicle
-                            ? `${b.vehicle.name} (${b.vehicle.reg_number})`
-                            : '—'}
+                          {b.vehicle ? `${b.vehicle.name} (${b.vehicle.reg_number})` : '—'}
                         </p>
                       </div>
-                      <BookingStatusBadge
-                        status={b.status}
-                        fullyPaid={bookingFullyPaid(b)}
-                      />
+                      <BookingStatusBadge status={b.status} fullyPaid={bookingFullyPaid(b)} />
                     </div>
 
                     <div className="space-y-1 text-[var(--text-muted)]">
                       <p className="flex items-start gap-1.5 font-semibold text-[var(--text)]">
-                        <Icon name="route" size={16} className="mt-0.5 shrink-0 text-[var(--accent)]" />
+                        <Icon
+                          name="route"
+                          size={16}
+                          className="mt-0.5 shrink-0 text-[var(--accent)]"
+                        />
                         <span className="min-w-0 break-words leading-snug">
                           {b.pickup}
                           {b.drop_place ? ` → ${b.drop_place}` : ''}
@@ -496,10 +480,7 @@ export function CalendarPage() {
   }
 
   return (
-    <Page
-      title={t.pages.calendar.title}
-      actions={topBookAction}
-    >
+    <Page title={t.pages.calendar.title} actions={topBookAction}>
       {loading ? (
         <LoadingState variant="calendar" />
       ) : error ? (
@@ -757,10 +738,7 @@ export function CalendarPage() {
                             {b.booking_number}
                           </span>
                         ) : null}
-                        <BookingStatusBadge
-                          status={b.status}
-                          fullyPaid={bookingFullyPaid(b)}
-                        />
+                        <BookingStatusBadge status={b.status} fullyPaid={bookingFullyPaid(b)} />
                       </div>
                       <p className="font-heading text-sm font-bold text-[var(--text)]">
                         {b.customer?.name ?? '—'} · {b.vehicle?.name ?? '—'}
@@ -783,285 +761,278 @@ export function CalendarPage() {
               )}
             </section>
           ) : (
-          /* Side-by-side on 600px and wider; stacked below 600px */
-          <div className="grid grid-cols-1 items-start gap-4 min-[600px]:grid-cols-[minmax(275px,1.35fr)_minmax(225px,1fr)] md:gap-5">
-            {/* Month Grid Card (swipe left/right between months) */}
-            <section
-              onTouchStart={(e) => {
-                swipeStartXRef.current = e.touches[0].clientX;
-              }}
-              onTouchEnd={(e) => {
-                if (swipeStartXRef.current === null) return;
-                const dx = e.changedTouches[0].clientX - swipeStartXRef.current;
-                swipeStartXRef.current = null;
-                if (Math.abs(dx) > 55) {
-                  goToMonth(dx < 0 ? 1 : -1);
-                }
-              }}
-              className="min-w-0 rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-4"
-              style={{ boxShadow: 'var(--shadow-sm)' }}
-            >
-              {/* Month Toolbar */}
-              <div className="mb-2.5 flex items-center justify-between gap-2 border-b border-[var(--border)]/70 pb-2.5">
-                <button
-                  type="button"
-                  onClick={() => goToMonth(-1)}
-                  aria-label={t.calendar.prevMonth}
-                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-sunken)] text-[var(--text)] transition-transform active:scale-[0.98] hover:border-[var(--accent)]"
-                >
-                  <Icon name="arrowLeft" size={18} />
-                </button>
-
-                <div className="flex min-w-0 items-center justify-center gap-2">
-                  <h2 className="font-heading text-[clamp(0.9375rem,3.8vw,1.125rem)] leading-tight font-extrabold text-center text-[var(--text)]">
-                    {monthTitle}
-                  </h2>
+            /* Side-by-side on 600px and wider; stacked below 600px */
+            <div className="grid grid-cols-1 items-start gap-4 min-[600px]:grid-cols-[minmax(275px,1.35fr)_minmax(225px,1fr)] md:gap-5">
+              {/* Month Grid Card (swipe left/right between months) */}
+              <section
+                onTouchStart={(e) => {
+                  swipeStartXRef.current = e.touches[0].clientX;
+                }}
+                onTouchEnd={(e) => {
+                  if (swipeStartXRef.current === null) return;
+                  const dx = e.changedTouches[0].clientX - swipeStartXRef.current;
+                  swipeStartXRef.current = null;
+                  if (Math.abs(dx) > 55) {
+                    goToMonth(dx < 0 ? 1 : -1);
+                  }
+                }}
+                className="min-w-0 rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-4"
+                style={{ boxShadow: 'var(--shadow-sm)' }}
+              >
+                {/* Month Toolbar */}
+                <div className="mb-2.5 flex items-center justify-between gap-2 border-b border-[var(--border)]/70 pb-2.5">
                   <button
                     type="button"
-                    onClick={jumpToToday}
-                    className="inline-flex min-h-[44px] shrink-0 items-center rounded-full border border-[var(--accent)]/50 bg-[var(--accent-soft)] px-3 text-xs font-bold text-[var(--text)] transition-transform active:scale-[0.97] hover:opacity-90"
+                    onClick={() => goToMonth(-1)}
+                    aria-label={t.calendar.prevMonth}
+                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-sunken)] text-[var(--text)] transition-transform active:scale-[0.98] hover:border-[var(--accent)]"
                   >
-                    {t.calendar.todayButton}
+                    <Icon name="arrowLeft" size={18} />
+                  </button>
+
+                  <div className="flex min-w-0 items-center justify-center gap-2">
+                    <h2 className="font-heading text-[clamp(0.9375rem,3.8vw,1.125rem)] leading-tight font-extrabold text-center text-[var(--text)]">
+                      {monthTitle}
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={jumpToToday}
+                      className="inline-flex min-h-[44px] shrink-0 items-center rounded-full border border-[var(--accent)]/50 bg-[var(--accent-soft)] px-3 text-xs font-bold text-[var(--text)] transition-transform active:scale-[0.97] hover:opacity-90"
+                    >
+                      {t.calendar.todayButton}
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => goToMonth(1)}
+                    aria-label={t.calendar.nextMonth}
+                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-sunken)] text-[var(--text)] transition-transform active:scale-[0.98] hover:border-[var(--accent)]"
+                  >
+                    <Icon name="chevronRight" size={18} />
                   </button>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => goToMonth(1)}
-                  aria-label={t.calendar.nextMonth}
-                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-sunken)] text-[var(--text)] transition-transform active:scale-[0.98] hover:border-[var(--accent)]"
-                >
-                  <Icon name="chevronRight" size={18} />
-                </button>
-              </div>
-
-              {/* Weekday Headers */}
-              <div className="mb-1 grid grid-cols-7 gap-1 text-center text-[11px] font-bold tracking-wider uppercase">
-                {t.calendar.weekdaysShort.map((wd, idx) => (
-                  <div
-                    key={wd}
-                    className={`py-1 ${
-                      idx === 0 ? 'text-[var(--danger)]/85' : 'text-[var(--text-muted)]'
-                    }`}
-                  >
-                    {wd}
-                  </div>
-                ))}
-              </div>
-
-              {/* 7-Column Calendar Cells */}
-              <div key={monthTitle} className="journey-days grid grid-cols-7 gap-1 sm:gap-1.5">
-                {monthCells.map((cell, cellIdx) => {
-                  const dayItems = indicatorsByYmd.get(cell.ymd) ?? [];
-                  const isSelected = cell.ymd === selectedYmd;
-                  const isToday = cell.ymd === todayYmd;
-                  const showHoverPopover =
-                    hoveredYmd === cell.ymd && dayItems.length > 0;
-                  const colIdx = cellIdx % 7;
-                  const popoverAlignClass =
-                    colIdx <= 1
-                      ? 'left-0'
-                      : colIdx >= 5
-                        ? 'right-0'
-                        : 'left-1/2 -translate-x-1/2';
-
-                  return (
+                {/* Weekday Headers */}
+                <div className="mb-1 grid grid-cols-7 gap-1 text-center text-[11px] font-bold tracking-wider uppercase">
+                  {t.calendar.weekdaysShort.map((wd, idx) => (
                     <div
-                      key={cell.ymd}
-                      className="relative"
-                      onMouseEnter={() => {
-                        if (dayItems.length > 0) setHoveredYmd(cell.ymd);
-                      }}
-                      onMouseLeave={() => {
-                        if (hoveredYmd === cell.ymd) setHoveredYmd(null);
-                      }}
+                      key={wd}
+                      className={`py-1 ${
+                        idx === 0 ? 'text-[var(--danger)]/85' : 'text-[var(--text-muted)]'
+                      }`}
                     >
-                      <button
-                        type="button"
-                        aria-pressed={isSelected}
-                        aria-current={isToday ? "date" : undefined}
-                        aria-label={cell.ymd}
-                        onClick={() =>
-                          handleSelectDay(cell.ymd, cell.inCurrentMonth)
-                        }
-                        className={`flex min-h-[48px] w-full flex-col items-center justify-center gap-1 rounded-[10px] border p-1 text-center transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)] sm:min-h-[76px] sm:items-stretch sm:justify-between sm:rounded-[12px] sm:p-1.5 sm:text-left min-[960px]:min-h-[88px] ${
-                          isSelected
-                            ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)] shadow-[var(--shadow-sm)]'
-                            : isToday
-                              ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text)] ring-1 ring-[var(--accent)]/50'
-                              : cell.inCurrentMonth
-                                ? 'border-[var(--border)] bg-[var(--surface-sunken)]/50 text-[var(--text)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-sunken)]'
-                                : 'border-transparent bg-transparent text-[var(--text-muted)] opacity-35 hover:bg-[var(--surface-sunken)]/40'
-                        }`}
+                      {wd}
+                    </div>
+                  ))}
+                </div>
+
+                {/* 7-Column Calendar Cells */}
+                <div key={monthTitle} className="journey-days grid grid-cols-7 gap-1 sm:gap-1.5">
+                  {monthCells.map((cell, cellIdx) => {
+                    const dayItems = indicatorsByYmd.get(cell.ymd) ?? [];
+                    const isSelected = cell.ymd === selectedYmd;
+                    const isToday = cell.ymd === todayYmd;
+                    const showHoverPopover = hoveredYmd === cell.ymd && dayItems.length > 0;
+                    const colIdx = cellIdx % 7;
+                    const popoverAlignClass =
+                      colIdx <= 1
+                        ? 'left-0'
+                        : colIdx >= 5
+                          ? 'right-0'
+                          : 'left-1/2 -translate-x-1/2';
+
+                    return (
+                      <div
+                        key={cell.ymd}
+                        className="relative"
+                        onMouseEnter={() => {
+                          if (dayItems.length > 0) setHoveredYmd(cell.ymd);
+                        }}
+                        onMouseLeave={() => {
+                          if (hoveredYmd === cell.ymd) setHoveredYmd(null);
+                        }}
                       >
-                        <div className="flex w-full items-center justify-center gap-0.5 sm:justify-between">
-                          <span
-                            className={`inline-flex items-center justify-center text-sm leading-none font-bold tabular-nums ${
-                              colIdx === 0 && !isSelected && cell.inCurrentMonth
-                                ? 'text-[var(--danger)]'
-                                : ''
-                            }`}
-                          >
-                            {cell.day}
-                          </span>
-                          {isToday ? (
+                        <button
+                          type="button"
+                          aria-pressed={isSelected}
+                          aria-current={isToday ? 'date' : undefined}
+                          aria-label={cell.ymd}
+                          onClick={() => handleSelectDay(cell.ymd, cell.inCurrentMonth)}
+                          className={`flex min-h-[48px] w-full flex-col items-center justify-center gap-1 rounded-[10px] border p-1 text-center transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)] sm:min-h-[76px] sm:items-stretch sm:justify-between sm:rounded-[12px] sm:p-1.5 sm:text-left min-[960px]:min-h-[88px] ${
+                            isSelected
+                              ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)] shadow-[var(--shadow-sm)]'
+                              : isToday
+                                ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text)] ring-1 ring-[var(--accent)]/50'
+                                : cell.inCurrentMonth
+                                  ? 'border-[var(--border)] bg-[var(--surface-sunken)]/50 text-[var(--text)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-sunken)]'
+                                  : 'border-transparent bg-transparent text-[var(--text-muted)] opacity-35 hover:bg-[var(--surface-sunken)]/40'
+                          }`}
+                        >
+                          <div className="flex w-full items-center justify-center gap-0.5 sm:justify-between">
                             <span
-                              className={`hidden h-1.5 w-1.5 shrink-0 rounded-full sm:inline-block ${
-                                isSelected ? 'bg-[var(--on-accent)]' : 'bg-[var(--accent)]'
-                              }`}
-                              aria-hidden="true"
-                            />
-                          ) : dayItems.length > 0 ? (
-                            <span
-                              className={`hidden text-[10px] font-bold tabular-nums sm:inline ${
-                                isSelected
-                                  ? 'text-[var(--on-accent)]/85'
-                                  : 'text-[var(--text-muted)]'
+                              className={`inline-flex items-center justify-center text-sm leading-none font-bold tabular-nums ${
+                                colIdx === 0 && !isSelected && cell.inCurrentMonth
+                                  ? 'text-[var(--danger)]'
+                                  : ''
                               }`}
                             >
-                              {dayItems.length}
+                              {cell.day}
                             </span>
-                          ) : null}
-                        </div>
+                            {isToday ? (
+                              <span
+                                className={`hidden h-1.5 w-1.5 shrink-0 rounded-full sm:inline-block ${
+                                  isSelected ? 'bg-[var(--on-accent)]' : 'bg-[var(--accent)]'
+                                }`}
+                                aria-hidden="true"
+                              />
+                            ) : dayItems.length > 0 ? (
+                              <span
+                                className={`hidden text-[10px] font-bold tabular-nums sm:inline ${
+                                  isSelected
+                                    ? 'text-[var(--on-accent)]/85'
+                                    : 'text-[var(--text-muted)]'
+                                }`}
+                              >
+                                {dayItems.length}
+                              </span>
+                            ) : null}
+                          </div>
 
-                        {dayItems.length > 0 ? (
-                          <>
-                            {/* Centered status dots on phones (< 640px) */}
-                            <div className="flex h-2 max-w-full items-center justify-center gap-1 sm:hidden">
-                              {dayItems.slice(0, 3).map((item) => (
-                                <span
-                                  key={item.id}
-                                  className={`h-1.5 w-1.5 rounded-full ${
-                                    isSelected ? 'ring-1 ring-[#0B1F3A]/45' : ''
-                                  }`}
-                                  style={{
-                                    backgroundColor:
-                                      BOOKING_STATUS_COLORS[item.status].hex,
-                                  }}
-                                />
-                              ))}
-                              {dayItems.length > 3 ? (
-                                <span className="text-[9px] font-bold leading-none">
-                                  +
-                                </span>
-                              ) : null}
-                            </div>
-
-                            {/* Mini booking strips on tablets & desktops (>= 640px) */}
-                            <div className="mt-1 hidden w-full flex-col gap-0.5 sm:flex">
-                              {dayItems.slice(0, 2).map((item) => (
-                                <div
-                                  key={item.id}
-                                  className="flex min-w-0 items-center gap-1 rounded-md border border-[var(--border)]/60 bg-[var(--surface)]/95 px-1 py-0.5 text-[10px] leading-tight font-semibold text-[var(--text)]"
-                                >
+                          {dayItems.length > 0 ? (
+                            <>
+                              {/* Centered status dots on phones (< 640px) */}
+                              <div className="flex h-2 max-w-full items-center justify-center gap-1 sm:hidden">
+                                {dayItems.slice(0, 3).map((item) => (
                                   <span
-                                    className="h-1.5 w-1.5 shrink-0 rounded-full"
+                                    key={item.id}
+                                    className={`h-1.5 w-1.5 rounded-full ${
+                                      isSelected ? 'ring-1 ring-[#0B1F3A]/45' : ''
+                                    }`}
                                     style={{
-                                      backgroundColor:
-                                        BOOKING_STATUS_COLORS[item.status].hex,
+                                      backgroundColor: BOOKING_STATUS_COLORS[item.status].hex,
                                     }}
                                   />
-                                  <span className="truncate">
-                                    {item.customer?.name ?? item.pickup}
-                                  </span>
-                                </div>
-                              ))}
-                              {dayItems.length > 2 ? (
-                                <span
-                                  className={`px-1 text-[10px] font-bold leading-none ${
-                                    isSelected
-                                      ? 'text-[var(--on-accent)]/90'
-                                      : 'text-[var(--text-muted)]'
-                                  }`}
-                                >
-                                  +{dayItems.length - 2}
-                                </span>
-                              ) : null}
-                            </div>
-                          </>
-                        ) : (
-                          <span className="h-2 sm:hidden" aria-hidden="true" />
-                        )}
-                      </button>
-
-                      {/* Edge-Safe Desktop Hover Popover */}
-                      {showHoverPopover ? (
-                        <div
-                          className={`pointer-events-none absolute top-full z-30 mt-1.5 hidden w-72 space-y-2 rounded-[var(--card-radius)] border border-[var(--border)] bg-[var(--surface)] p-3 text-left shadow-[var(--shadow-lg)] min-[1024px]:block ${popoverAlignClass}`}
-                        >
-                          <p className="border-b border-[var(--border)] pb-1.5 text-xs font-bold text-[var(--text)] tabular-nums">
-                            {formatDateDDMMMYYYY(cell.ymd)} · {dayItems.length}{' '}
-                            {t.calendar.dayBookingsTitle}
-                          </p>
-                          {dayItems.slice(0, 3).map((item) => {
-                            const adv = bookingReceived(item);
-                            const bal = bookingBalance(item);
-                            return (
-                              <div
-                                key={item.id}
-                                className="space-y-0.5 rounded-xl bg-[var(--surface-sunken)] p-2 text-[11px]"
-                              >
-                                <div className="flex items-start justify-between gap-1">
-                                  <span className="break-words leading-snug font-bold text-[var(--text)]">
-                                    {item.customer?.name ?? '—'}
-                                  </span>
-                                  <BookingStatusBadge
-                                    status={item.status}
-                                    fullyPaid={bookingFullyPaid(item)}
-                                  />
-                                </div>
-                                <p className="break-words leading-snug text-[var(--text-muted)]">
-                                  {item.vehicle?.name ?? '—'} · {item.pickup}
-                                  {item.drop_place ? ` → ${item.drop_place}` : ''}
-                                </p>
-                                <p className="text-[var(--text-muted)]">
-                                  {formatTripDateSpan(item.start_at, item.end_at)} ·{' '}
-                                  {t.bookings.fareTypes[item.fare_type]}
-                                </p>
-                                <p className="font-semibold text-[var(--text)] tabular-nums">
-                                  {t.calendar.advanceLabel}: {formatINR(adv)} ·{' '}
-                                  {t.calendar.balanceLabel}: {formatINR(bal)}
-                                </p>
+                                ))}
+                                {dayItems.length > 3 ? (
+                                  <span className="text-[9px] font-bold leading-none">+</span>
+                                ) : null}
                               </div>
-                            );
-                          })}
-                        </div>
-                      ) : null}
-                    </div>
-                  );
-                })}
-              </div>
 
-              {/* Compact Status Legend Footer */}
-              <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 border-t border-[var(--border)]/60 pt-2.5 text-[11px] sm:justify-start">
-                <span className="hidden font-semibold text-[var(--text-muted)] sm:inline">
-                  {t.calendar.statusLegendTitle}:
-                </span>
-                {(['confirmed', 'ongoing', 'completed', 'cancelled'] as BookingStatus[]).map(
-                  (st) => (
-                    <span
-                      key={st}
-                      className="inline-flex items-center gap-1 font-semibold text-[var(--text)]"
-                    >
+                              {/* Mini booking strips on tablets & desktops (>= 640px) */}
+                              <div className="mt-1 hidden w-full flex-col gap-0.5 sm:flex">
+                                {dayItems.slice(0, 2).map((item) => (
+                                  <div
+                                    key={item.id}
+                                    className="flex min-w-0 items-center gap-1 rounded-md border border-[var(--border)]/60 bg-[var(--surface)]/95 px-1 py-0.5 text-[10px] leading-tight font-semibold text-[var(--text)]"
+                                  >
+                                    <span
+                                      className="h-1.5 w-1.5 shrink-0 rounded-full"
+                                      style={{
+                                        backgroundColor: BOOKING_STATUS_COLORS[item.status].hex,
+                                      }}
+                                    />
+                                    <span className="truncate">
+                                      {item.customer?.name ?? item.pickup}
+                                    </span>
+                                  </div>
+                                ))}
+                                {dayItems.length > 2 ? (
+                                  <span
+                                    className={`px-1 text-[10px] font-bold leading-none ${
+                                      isSelected
+                                        ? 'text-[var(--on-accent)]/90'
+                                        : 'text-[var(--text-muted)]'
+                                    }`}
+                                  >
+                                    +{dayItems.length - 2}
+                                  </span>
+                                ) : null}
+                              </div>
+                            </>
+                          ) : (
+                            <span className="h-2 sm:hidden" aria-hidden="true" />
+                          )}
+                        </button>
+
+                        {/* Edge-Safe Desktop Hover Popover */}
+                        {showHoverPopover ? (
+                          <div
+                            className={`pointer-events-none absolute top-full z-30 mt-1.5 hidden w-72 space-y-2 rounded-[var(--card-radius)] border border-[var(--border)] bg-[var(--surface)] p-3 text-left shadow-[var(--shadow-lg)] min-[1024px]:block ${popoverAlignClass}`}
+                          >
+                            <p className="border-b border-[var(--border)] pb-1.5 text-xs font-bold text-[var(--text)] tabular-nums">
+                              {formatDateDDMMMYYYY(cell.ymd)} · {dayItems.length}{' '}
+                              {t.calendar.dayBookingsTitle}
+                            </p>
+                            {dayItems.slice(0, 3).map((item) => {
+                              const adv = bookingReceived(item);
+                              const bal = bookingBalance(item);
+                              return (
+                                <div
+                                  key={item.id}
+                                  className="space-y-0.5 rounded-xl bg-[var(--surface-sunken)] p-2 text-[11px]"
+                                >
+                                  <div className="flex items-start justify-between gap-1">
+                                    <span className="break-words leading-snug font-bold text-[var(--text)]">
+                                      {item.customer?.name ?? '—'}
+                                    </span>
+                                    <BookingStatusBadge
+                                      status={item.status}
+                                      fullyPaid={bookingFullyPaid(item)}
+                                    />
+                                  </div>
+                                  <p className="break-words leading-snug text-[var(--text-muted)]">
+                                    {item.vehicle?.name ?? '—'} · {item.pickup}
+                                    {item.drop_place ? ` → ${item.drop_place}` : ''}
+                                  </p>
+                                  <p className="text-[var(--text-muted)]">
+                                    {formatTripDateSpan(item.start_at, item.end_at)} ·{' '}
+                                    {t.bookings.fareTypes[item.fare_type]}
+                                  </p>
+                                  <p className="font-semibold text-[var(--text)] tabular-nums">
+                                    {t.calendar.advanceLabel}: {formatINR(adv)} ·{' '}
+                                    {t.calendar.balanceLabel}: {formatINR(bal)}
+                                  </p>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ) : null}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Compact Status Legend Footer */}
+                <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 border-t border-[var(--border)]/60 pt-2.5 text-[11px] sm:justify-start">
+                  <span className="hidden font-semibold text-[var(--text-muted)] sm:inline">
+                    {t.calendar.statusLegendTitle}:
+                  </span>
+                  {(['confirmed', 'ongoing', 'completed', 'cancelled'] as BookingStatus[]).map(
+                    (st) => (
                       <span
-                        className="h-2 w-2 rounded-full"
-                        style={{ backgroundColor: BOOKING_STATUS_COLORS[st].hex }}
-                      />
-                      <span>{t.customers.statuses[st]}</span>
-                    </span>
-                  ),
-                )}
-              </div>
-            </section>
+                        key={st}
+                        className="inline-flex items-center gap-1 font-semibold text-[var(--text)]"
+                      >
+                        <span
+                          className="h-2 w-2 rounded-full"
+                          style={{ backgroundColor: BOOKING_STATUS_COLORS[st].hex }}
+                        />
+                        <span>{t.customers.statuses[st]}</span>
+                      </span>
+                    ),
+                  )}
+                </div>
+              </section>
 
-            {/* Selected Day Details Panel (Sticky on Tablet/Desktop) */}
-            <aside
-              className="min-w-0 rounded-[var(--card-radius)] border border-[var(--border)] bg-[var(--surface)] p-[var(--card-padding)] min-[600px]:sticky min-[600px]:top-2"
-              style={{ boxShadow: 'var(--shadow-sm)' }}
-            >
-              {renderSelectedDayDetails(false)}
-            </aside>
-          </div>
+              {/* Selected Day Details Panel (Sticky on Tablet/Desktop) */}
+              <aside
+                className="min-w-0 rounded-[var(--card-radius)] border border-[var(--border)] bg-[var(--surface)] p-[var(--card-padding)] min-[600px]:sticky min-[600px]:top-2"
+                style={{ boxShadow: 'var(--shadow-sm)' }}
+              >
+                {renderSelectedDayDetails(false)}
+              </aside>
+            </div>
           )}
         </div>
       )}
@@ -1079,9 +1050,7 @@ export function CalendarPage() {
         booking={startTripTarget}
         onClose={() => setStartTripTarget(null)}
         onStarted={(updates) => {
-          setBookings((prev) =>
-            prev.map((b) => (b.id === updates.id ? { ...b, ...updates } : b)),
-          );
+          setBookings((prev) => prev.map((b) => (b.id === updates.id ? { ...b, ...updates } : b)));
         }}
       />
     </Page>

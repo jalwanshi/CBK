@@ -13,6 +13,7 @@ try {
   p.on('console', (m) => {
     if (m.type() === 'error') console.log(m.text().slice(0, 145));
   });
+  await p.addInitScript(() => localStorage.setItem('sb.setup.v1.owner1', 'done'));
   const user = { id: 'owner1', email: 'test@example.com', app_metadata: {}, user_metadata: {} };
   await p.addInitScript(
     (user) =>
@@ -114,18 +115,34 @@ try {
     const url = new URL(r.request().url());
     const tab = url.pathname.split('/').pop();
     let data = tables[tab] ?? [];
+    if (tab === 'void_early_invoice_v7') {
+      const req = r.request().postDataJSON();
+      assert.equal(req.p_number, 'ATT-2026-0001');
+      assert.equal(req.p_reason, 'Early print');
+      assert.equal(req.p_revision, 'revision');
+      data = 'invoice1';
+      blocked = null;
+    }
     if (tab === 'booking_controls_v5') {
       const req = r.request().postDataJSON();
       const action = req.p_action;
       assert.equal(req.p_booking, booking.id);
-      history.push(action);
+      if (booking.status === 'completed') history.push(action);
       if (action === 'preview')
         data = {
           booking,
           payments: booking.payments,
           expenses: [],
           bills: blocked
-            ? [{ bill_number: 'ATT-2026-0001', status: 'finalized', total_amount: 3000 }]
+            ? [
+                {
+                  id: 'invoice1',
+                  invoice_kind: 'final',
+                  bill_number: 'ATT-2026-0001',
+                  status: 'finalized',
+                  total_amount: 3000,
+                },
+              ]
             : [],
           adjustments: [],
           revision: 'revision',
@@ -175,6 +192,20 @@ try {
       await p.screenshot({ path: process.env.SB_SCREEN_DIR + '/owner-' + n + '.png' });
     }
   };
+  await open();
+  assert.equal(await panel.locator('button:has-text("Archive booking")').count(), 0);
+  blocked = 'issued';
+  await panel.getByText('Review invoices', { exact: true }).click();
+  const inputs = panel.getByRole('textbox');
+  await inputs.first().fill('Early print');
+  await inputs.last().fill('wrong');
+  assert.equal(await panel.locator('.commit').isDisabled(), true);
+  await inputs.last().fill('ATT-2026-0001');
+  await panel.locator('.commit').click();
+  await panel.waitFor({ state: 'hidden' });
+  assert.equal(blocked, null);
+  booking.status = 'completed';
+  booking.journey_status = 'completed';
   await open();
   await snap('choices');
   await panel.locator('button:has-text("Archive booking")').click();

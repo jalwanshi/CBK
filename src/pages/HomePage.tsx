@@ -1,5 +1,6 @@
-import {addDaysYmd,weekdayIndexOfYmd} from '../lib/calendarUtils'
-import {pushReady,syncPush} from '../lib/webPush'
+import { lifecycle } from '../i18n/translations';
+import { addDaysYmd, weekdayIndexOfYmd } from '../lib/calendarUtils';
+import { pushReady, syncPush } from '../lib/webPush';
 import { BookingVehiclePhoto } from '../components/VehiclePhoto';
 import { mobileText } from '../i18n/translations';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -56,19 +57,22 @@ const HOME_BOOKING_SELECT =
   '*, booking_vehicles(*), vehicle:vehicles(id, name, reg_number, color, fuel_type, photo_path), customer:customers(id, name, phone, alternate_phone, address, gstin), payments(*)';
 
 export function HomePage() {
-  const { profile,user } = useAuth();
-  const { lang, t,theme } = usePreferences();
+  const { profile, user } = useAuth();
+  const { lang, t, theme } = usePreferences();
   const { showToast } = useToast();
   const pageLayout = usePageLayout();
   const [starting, setStarting] = useState<BookingWithRelations | null>(null);
-  const [clock,setClock]=useState(()=>Date.now())
-  const todayYmd=toISTDateInput(new Date(clock))
-  useEffect(()=>{
-   const refresh=()=>setClock(Date.now())
-   const timer=setInterval(refresh,30000)
-   window.addEventListener('focus',refresh)
-   return ()=>{clearInterval(timer);window.removeEventListener('focus',refresh)}
-  },[])
+  const [clock, setClock] = useState(() => Date.now());
+  const todayYmd = toISTDateInput(new Date(clock));
+  useEffect(() => {
+    const refresh = () => setClock(Date.now());
+    const timer = setInterval(refresh, 30000);
+    window.addEventListener('focus', refresh);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+    };
+  }, []);
   const [overviewPeriod, setOverviewPeriod] = useState<OverviewPeriod>('this_month');
   const [bookings, setBookings] = useState<BookingWithRelations[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
@@ -131,12 +135,27 @@ export function HomePage() {
 
   useEffect(() => {
     void loadHome(false);
-  }, [loadHome,todayYmd]);
+  }, [loadHome, todayYmd]);
 
-  const summary = useMemo(
-    () => buildHomeSummary(bookings, vehicles, todayYmd, bills),
-    [bookings, vehicles, todayYmd, bills],
-  );
+  const summary = useMemo(() => {
+    const result = buildHomeSummary(
+      bookings.filter((b) => !b.archived_at && b.status !== 'enquiry'),
+      vehicles,
+      todayYmd,
+      bills,
+    );
+    const pendingPaymentEntries = result.pendingPaymentEntries.filter(
+      (x) => x.booking.status === 'completed',
+    );
+    const sum = (rows: typeof pendingPaymentEntries) =>
+      rows.reduce((n, x) => n + Math.round(x.balance * 100), 0) / 100;
+    return {
+      ...result,
+      pendingPaymentEntries,
+      totalPendingBalance: sum(pendingPaymentEntries),
+      upcoming: sum(result.pendingPaymentEntries.filter((x) => x.booking.status !== 'completed')),
+    };
+  }, [bookings, vehicles, todayYmd, bills]);
 
   const overviewStats = useMemo(
     () => computeBusinessOverviewStats(bookings, overviewPeriod, todayYmd),
@@ -154,43 +173,28 @@ export function HomePage() {
     [bookings, todayYmd, reminderRefreshTick],
   );
 
-  const overdueEntriesCount = useMemo(
-    () =>
-      summary.pendingPaymentEntries.filter(
-        (entry) =>
-          classifyBillCategory({
-            status: entry.booking.status,
-            paid: entry.received,
-            balance: entry.balance,
-            startAt: entry.booking.start_at,
-            endAt: entry.booking.end_at,
-            todayYmd,
-          }) === 'overdue',
-      ).length,
-    [summary.pendingPaymentEntries, todayYmd],
-  );
-
   useEffect(() => {
     if (loading || error) return;
-    let cancelled=false;
-    void syncPush(lang).then(()=>{
-    if(cancelled || pushReady(user?.id??''))return;
-    void checkAndNotifyOwnerReminders({
-      todayTripsCount: summary.todayTrips.length,
-      overdueCount: overdueEntriesCount,
-      overdueAmountText: formatINR(summary.totalPendingBalance),
-      expiryCount: summary.expiryWarnings.length,
-      todayYmd,
-      lang,
+    let cancelled = false;
+    void syncPush(lang).then(() => {
+      if (cancelled || pushReady(user?.id ?? '')) return;
+      void checkAndNotifyOwnerReminders({
+        todayTripsCount: summary.todayTrips.length,
+        overdueCount: 0, // OwnerSession handles the three-day payment reminder.
+        overdueAmountText: formatINR(summary.totalPendingBalance),
+        expiryCount: summary.expiryWarnings.length,
+        todayYmd,
+        lang,
+      });
     });
-    });
-    return ()=>{cancelled=true};
+    return () => {
+      cancelled = true;
+    };
   }, [
     loading,
     error,
     user?.id,
     summary.todayTrips.length,
-    overdueEntriesCount,
     summary.totalPendingBalance,
     summary.expiryWarnings.length,
     todayYmd,
@@ -223,11 +227,15 @@ export function HomePage() {
       .sort((a, b) => a.start_at.localeCompare(b.start_at)),
   ].slice(0, 3);
   const lead = visibleTrips[0];
-  const remaining=lead?Math.ceil((Date.parse(lead.start_at)-clock)/60000):0
-  const days=Array.from({length:7},(_,idx)=>addDaysYmd(todayYmd,idx))
-  const marked=new Set(bookings.filter(b=>b.booking_status==='confirmed'&&b.status!=='cancelled').map(b=>toISTDateInput(b.start_at)))
+  const remaining = lead ? Math.ceil((Date.parse(lead.start_at) - clock) / 60000) : 0;
+  const days = Array.from({ length: 7 }, (_, idx) => addDaysYmd(todayYmd, idx));
+  const marked = new Set(
+    bookings
+      .filter((b) => b.booking_status === 'confirmed' && b.status !== 'cancelled')
+      .map((b) => toISTDateInput(b.start_at)),
+  );
   const phone = toTelHref(lead?.customer?.phone);
-  const activeTripsCount = dashMetrics.activeJourneysCount + dashMetrics.upcomingJourneysCount;
+  const activeTripsCount = dashMetrics.activeJourneysCount;
 
   const totalAlertsCount =
     summary.pendingPaymentEntries.length +
@@ -306,10 +314,20 @@ export function HomePage() {
             <Icon name="chevronDown" size={16} />
           </Link>
         </div>
-        <nav aria-label={t.nav.calendar} className="week-strip">{days.map(day=>
-            <Link key={day} to={'/calendar?day='+day} aria-current={day===todayYmd?'date':undefined} aria-label={formatDateDDMMMYYYY(day)} data-booked={marked.has(day)}>
-            <span>{t.calendar.weekdaysShort[weekdayIndexOfYmd(day)]}</span>
-            <b>{day.slice(-2)}</b></Link>)}</nav>
+        <nav aria-label={t.nav.calendar} className="week-strip">
+          {days.map((day) => (
+            <Link
+              key={day}
+              to={'/calendar?day=' + day}
+              aria-current={day === todayYmd ? 'date' : undefined}
+              aria-label={formatDateDDMMMYYYY(day)}
+              data-booked={marked.has(day)}
+            >
+              <span>{t.calendar.weekdaysShort[weekdayIndexOfYmd(day)]}</span>
+              <b>{day.slice(-2)}</b>
+            </Link>
+          ))}
+        </nav>
         <OfflineSyncBanner onSynced={() => void loadHome(true)} />
 
         {loading ? (
@@ -332,7 +350,16 @@ export function HomePage() {
                       <strong>
                         <i />
                         {lead.status === 'ongoing' ? ui('active') : ui('trip')}
-                        {lead.status==='confirmed'&&remaining>0&&remaining<=180&&<small className="eta-chip">{remaining} {lang==='hi'?'मिनट में':lang==='hinglish'?'min mein':'min left'}</small>}
+                        {lead.status === 'confirmed' && remaining > 0 && remaining <= 180 && (
+                          <small className="eta-chip">
+                            {remaining}{' '}
+                            {lang === 'hi'
+                              ? 'मिनट में'
+                              : lang === 'hinglish'
+                                ? 'min mein'
+                                : 'min left'}
+                          </small>
+                        )}
                       </strong>
                       <Link to="/bookings">
                         {t.home.allBookingsShortcut}
@@ -392,9 +419,12 @@ export function HomePage() {
                   </article>
                 ) : (
                   <Link className="empty-route" to="/calendar">
-                    <img alt="" src={'/brand/generated/journey-'+theme+'.webp'}/>
+                    <img alt="" src={'/brand/generated/journey-' + theme + '.webp'} />
                     <strong>{t.home.noTodayTrips}</strong>
-                    <span>{t.nav.calendar}<Icon name="arrowRight" size={16}/></span>
+                    <span>
+                      {t.nav.calendar}
+                      <Icon name="arrowRight" size={16} />
+                    </span>
                   </Link>
                 )}
                 <div className="fast-actions">
@@ -403,7 +433,7 @@ export function HomePage() {
                     {t.fab.newBooking}
                     <Icon name="sparkles" size={16} />
                   </Link>
-                  <Link to="/bookings?status=pending">
+                  <Link to="/bookings">
                     <Icon name="wallet" />
                     {t.fab.addPayment}
                   </Link>
@@ -441,6 +471,11 @@ export function HomePage() {
                     <strong>{formatINR(summary.totalPendingBalance)}</strong>
                   </Link>
                 </div>
+                {summary.upcoming > 0 && (
+                  <Link className="archive-link" to="/bookings">
+                    {lifecycle(lang).upcoming} · {formatINR(summary.upcoming)}
+                  </Link>
+                )}
                 <div className="stat-pair">
                   <Link to="/bookings">
                     {t.home.totalBookingsLabel}
@@ -562,7 +597,7 @@ export function HomePage() {
               onGranted={() => {
                 void checkAndNotifyOwnerReminders({
                   todayTripsCount: summary.todayTrips.length,
-                  overdueCount: overdueEntriesCount,
+                  overdueCount: 0, // OwnerSession handles the three-day payment reminder.
                   overdueAmountText: formatINR(summary.totalPendingBalance),
                   expiryCount: summary.expiryWarnings.length,
                   todayYmd,

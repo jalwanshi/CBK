@@ -1,4 +1,10 @@
+# SafarBook v0.5.0
+
+Read [START-HERE.md](START-HERE.md) first. Existing users with owner controls and push should apply 007 only. Its checks run on server writes as well as offline replay. No records are voided by installing the migration. Includes mobile permission setup, map picker, reminder source, booking confirmation without invoice allocation, separate final issue and printing, owner correction for eligible early invoices, closed trip guards and collection reporting. Previous release notes follow.
+
 # SafarBook
+ 
+**Version 0.4.1** moves Plan on map above the Step 3 journey selector.
  
 **Version 0.4.0** adds an optional map picker in booking step 3. [Map setup and roadmap](SafarBook-Maps-Roadmap.md).
 

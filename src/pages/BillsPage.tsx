@@ -21,24 +21,14 @@ import {
 } from '../lib/fare';
 import { formatDateDDMMYYYY, formatINR } from '../lib/format';
 import { supabase } from '../lib/supabase';
-import type {
-  BillRecord,
-  BookingWithRelations,
-  PaymentSummary,
-} from '../types/database';
+import type { BillRecord, BookingWithRelations, PaymentSummary } from '../types/database';
 
 interface BillWithBooking extends BillRecord {
   booking: BookingWithRelations | null;
 }
 
 type BillsFilter =
-  | 'all'
-  | 'draft'
-  | 'finalized'
-  | 'adjusted'
-  | 'fully_paid'
-  | 'partially_paid'
-  | 'unpaid';
+  'all' | 'draft' | 'finalized' | 'adjusted' | 'fully_paid' | 'partially_paid' | 'unpaid';
 
 export function BillsPage() {
   const { profile } = useAuth();
@@ -77,7 +67,11 @@ export function BillsPage() {
       if (fetchErr) {
         setError(fetchErr.message);
       } else {
-        setBills((data ?? []) as unknown as BillWithBooking[]);
+        setBills(
+          ((data ?? []) as unknown as BillWithBooking[]).filter(
+            (b) => b.status !== 'draft' || b.booking?.status === 'completed',
+          ),
+        );
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -138,9 +132,7 @@ export function BillsPage() {
                 bill.status === 'cancelled' || bookingObj?.status === 'cancelled'
                   ? 'cancelled'
                   : 'confirmed',
-              journeyStatus: bookingObj
-                ? resolveIndependentJourneyStatus(bookingObj)
-                : 'completed',
+              journeyStatus: bookingObj ? resolveIndependentJourneyStatus(bookingObj) : 'completed',
               payments: payments.filter(
                 (p) => p.allocation === 'booking_fee' || p.category === 'booking_fee',
               ),
@@ -179,9 +171,7 @@ export function BillsPage() {
                   : bookingObj
                     ? resolveIndependentBookingStatus(bookingObj)
                     : 'confirmed',
-              journeyStatus: bookingObj
-                ? resolveIndependentJourneyStatus(bookingObj)
-                : 'completed',
+              journeyStatus: bookingObj ? resolveIndependentJourneyStatus(bookingObj) : 'completed',
               payments: bookingFeeBillSet.has(bill.booking_id)
                 ? payments.filter(
                     (p) => p.allocation !== 'booking_fee' && p.category !== 'booking_fee',
@@ -257,10 +247,7 @@ export function BillsPage() {
 
   async function handleConfirmDeleteBill() {
     if (!supabase || !deleteTarget) return;
-    const { error: delErr } = await supabase
-      .from('bills')
-      .delete()
-      .eq('id', deleteTarget.id);
+    const { error: delErr } = await supabase.from('bills').delete().eq('id', deleteTarget.id);
     if (delErr) {
       throw new Error(delErr.message);
     }
@@ -395,7 +382,11 @@ export function BillsPage() {
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <Link
-                      to={`/bills/${bill.id}`}
+                      to={
+                        bill.booking && bill.booking.status !== 'completed'
+                          ? '/bookings/' + bill.booking_id
+                          : '/bills/' + bill.id
+                      }
                       className="font-mono text-base font-extrabold text-[var(--text)] underline-offset-2 hover:text-[var(--accent)] hover:underline"
                     >
                       {bill.bill_number}
@@ -426,15 +417,9 @@ export function BillsPage() {
                   </p>
                   <p className="text-xs text-[var(--text-muted)] tabular-nums">
                     {formatDateDDMMYYYY(bill.bill_date)}
-                    {bill.booking?.booking_number
-                      ? ` · ${bill.booking.booking_number}`
-                      : ''}
-                    {bill.snapshot?.trip?.pickup
-                      ? ` · ${bill.snapshot.trip.pickup}`
-                      : ''}
-                    {bill.snapshot?.trip?.drop_place
-                      ? ` → ${bill.snapshot.trip.drop_place}`
-                      : ''}
+                    {bill.booking?.booking_number ? ` · ${bill.booking.booking_number}` : ''}
+                    {bill.snapshot?.trip?.pickup ? ` · ${bill.snapshot.trip.pickup}` : ''}
+                    {bill.snapshot?.trip?.drop_place ? ` → ${bill.snapshot.trip.drop_place}` : ''}
                     {bill.print_count > 0
                       ? ` · ${bill.print_count} ${t.bill.billsList.printsLabel}`
                       : ''}
@@ -444,9 +429,7 @@ export function BillsPage() {
                 <div className="text-right text-xs tabular-nums">
                   <p className="text-[var(--text-muted)]">
                     {t.bookings.totalLabel}:{' '}
-                    <strong className="text-sm text-[var(--text)]">
-                      {formatINR(totalAmt)}
-                    </strong>
+                    <strong className="text-sm text-[var(--text)]">{formatINR(totalAmt)}</strong>
                   </p>
                   <p className="font-semibold text-[var(--success)]">
                     {t.bookings.paidLabel}: {formatINR(finance.netPaymentsReceived)}
@@ -461,16 +444,23 @@ export function BillsPage() {
 
               <div className="mt-3 flex flex-wrap gap-2">
                 <Link
-                  to={`/bills/${bill.id}`}
+                  to={
+                    bill.booking && bill.booking.status !== 'completed'
+                      ? '/bookings/' + bill.booking_id
+                      : '/bills/' + bill.id
+                  }
                   className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[var(--accent)] px-4 text-xs font-bold text-[var(--on-accent)] hover:bg-[var(--accent-hover)]"
                 >
-                  {bill.status === 'finalized'
+                  {bill.status === 'finalized' &&
+                  bill.print_count > 0 &&
+                  bill.booking?.status === 'completed'
                     ? t.bill.reprintButton
                     : t.bookings.detail.billButton}
                 </Link>
 
                 {finance.totalOutstanding > 0 &&
                 bill.booking &&
+                bill.booking.status === 'completed' &&
                 bill.status !== 'replaced' &&
                 bill.status !== 'cancelled' ? (
                   <button
@@ -482,13 +472,15 @@ export function BillsPage() {
                   </button>
                 ) : null}
 
-                {bill.status==='draft' && !bill.finalized_at && !bill.first_printed_at && (<button
-                  type="button"
-                  onClick={() => setDeleteTarget(bill)}
-                  className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--danger)]/35 bg-[var(--danger-soft)] px-3.5 text-xs font-semibold text-[var(--danger)]"
-                >
-                  {t.common.delete}
-                </button>)}
+                {bill.status === 'draft' && !bill.finalized_at && !bill.first_printed_at && (
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTarget(bill)}
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--danger)]/35 bg-[var(--danger-soft)] px-3.5 text-xs font-semibold text-[var(--danger)]"
+                  >
+                    {t.common.delete}
+                  </button>
+                )}
               </div>
             </article>
           ))}
@@ -500,15 +492,11 @@ export function BillsPage() {
           open={Boolean(payTarget)}
           booking={payTarget.booking}
           invoiceId={payTarget.id}
-          initialMode={
-            payTarget.invoice_kind === 'booking_fee' ? 'booking_fee' : 'collect'
-          }
+          initialMode={payTarget.invoice_kind === 'booking_fee' ? 'booking_fee' : 'collect'}
           onClose={() => setPayTarget(null)}
           onSaved={(savedPay, queued) => {
             const targetBooking = payTarget.booking!;
-            const existingFinance = enriched.find(
-              (item) => item.bill.id === payTarget.id,
-            )?.finance;
+            const existingFinance = enriched.find((item) => item.bill.id === payTarget.id)?.finance;
             const prevOutP = toPaise(existingFinance?.totalOutstanding ?? 0);
             const nextRemaining = fromPaise(
               Math.max(0, prevOutP - toPaise(Number(savedPay.amount ?? 0))),
@@ -539,9 +527,7 @@ export function BillsPage() {
 
       <DeleteRecordModal
         open={Boolean(deleteTarget)}
-        finalizedBillNumber={
-          deleteTarget?.status === 'finalized' ? deleteTarget.bill_number : null
-        }
+        finalizedBillNumber={deleteTarget?.status === 'finalized' ? deleteTarget.bill_number : null}
         onClose={() => setDeleteTarget(null)}
         onConfirmDelete={handleConfirmDeleteBill}
       />

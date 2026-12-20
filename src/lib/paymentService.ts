@@ -48,35 +48,31 @@ export async function recordBookingPayment(
     return { payment: null, error: 'Database not connected' };
   }
   const idempotencyKey = payload.idempotencyKey ?? makeIdempotencyKey(payload.category);
-  const adjustsBill =
-    payload.adjustsBill ?? (payload.allocation === 'booking_fee' ? false : true);
+  const adjustsBill = payload.adjustsBill ?? (payload.allocation === 'booking_fee' ? false : true);
   const isAdvance =
     payload.isAdvance ??
     (payload.category === 'adjustable_advance' || payload.category === 'booking_fee');
   const paidAt = payload.paidAt ?? new Date().toISOString();
 
-  const { data: rpcData, error: rpcErr } = await supabase.rpc(
-    'record_payment_transaction',
-    {
-      p_booking: payload.bookingId,
-      p_payload: {
-        amount: payload.amount,
-        category: payload.category,
-        allocation: payload.allocation,
-        mode: payload.mode,
-        paid_on: payload.paidOn,
-        paid_at: paidAt,
-        reference: payload.reference ?? null,
-        note: payload.note ?? null,
-        adjusts_bill: adjustsBill,
-        is_advance: isAdvance,
-        invoice_id: payload.invoiceId ?? null,
-        original_transaction_id: payload.originalTransactionId ?? null,
-        idempotency_key: idempotencyKey,
-        actor: payload.actor ?? null,
-      },
+  const { data: rpcData, error: rpcErr } = await supabase.rpc('record_payment_transaction', {
+    p_booking: payload.bookingId,
+    p_payload: {
+      amount: payload.amount,
+      category: payload.category,
+      allocation: payload.allocation,
+      mode: payload.mode,
+      paid_on: payload.paidOn,
+      paid_at: paidAt,
+      reference: payload.reference ?? null,
+      note: payload.note ?? null,
+      adjusts_bill: adjustsBill,
+      is_advance: isAdvance,
+      invoice_id: payload.invoiceId ?? null,
+      original_transaction_id: payload.originalTransactionId ?? null,
+      idempotency_key: idempotencyKey,
+      actor: payload.actor ?? null,
     },
-  );
+  });
 
   if (!rpcErr && rpcData) {
     return { payment: rpcData as unknown as PaymentSummary, error: null };
@@ -96,8 +92,7 @@ export async function reverseBookingPayment(params: {
     return { payment: null, error: 'Cannot reverse zero amount' };
   }
   const allocation: PaymentAllocation =
-    params.original.allocation ??
-    (params.original.adjusts_bill === false ? 'booking_fee' : 'fare');
+    params.original.allocation ?? (params.original.adjusts_bill === false ? 'booking_fee' : 'fare');
   const today = toISTDateInput();
 
   return recordBookingPayment({
@@ -110,7 +105,8 @@ export async function reverseBookingPayment(params: {
     mode: params.original.mode,
     paidOn: today,
     reference: params.original.reference ?? null,
-    note: params.reason.trim() || `Reversal of ${params.original.receipt_number ?? params.original.id}`,
+    note:
+      params.reason.trim() || `Reversal of ${params.original.receipt_number ?? params.original.id}`,
     adjustsBill: params.original.adjusts_bill ?? allocation === 'fare',
     isAdvance: false,
     originalTransactionId: params.original.id,
@@ -225,6 +221,12 @@ export function isThreeDayPaymentReminderDue(
   if (booking.status === 'cancelled' || booking.booking_status === 'cancelled') {
     return false;
   }
+  if (
+    booking.archived_at ||
+    booking.status !== 'completed' ||
+    booking.journey_status !== 'completed'
+  )
+    return false;
   const bal = bookingBalance(booking);
   if (bal <= 0) return false;
 
@@ -282,4 +284,3 @@ export function getThreeDayReminderCandidates(
     }))
     .sort((a, b) => b.balance - a.balance);
 }
-

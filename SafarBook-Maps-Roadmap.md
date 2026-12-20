@@ -1,4 +1,4 @@
-# SafarBook v0.4.0 · Maps roadmap aur setup
+# SafarBook v0.4.1 · Maps roadmap aur setup
 
 **Base** — SafarBook v0.3.0 Navy Gold ZIP. Existing Supabase project, booking steps, notifications aur owner controls preserve kiye gaye hain. Ye release manually deploy karni hai. Maps ke liye koi nayi SQL migration nahi hai.
 
@@ -19,7 +19,7 @@ npm ci && npm run dev
 ```
 
 5. Vercel → project → Settings → Environment Variables mein VITE_GEOAPIFY_API_KEY aur uski value add karein. Updated source deploy karein. Key badalne ke baad rebuild karein. .env.local ko Git mein commit na karein. VITE variables browser mein visible hote hain. Supabase service role ya VAPID private key yahan kabhi na rakhein.
-6. Phone par update refresh karein. Settings ke end mein SafarBook v0.4.0 check karein. Agar purana version dikh raha hai toh deployment aur PWA refresh check karein. Pending entries ke saath site storage clear na karein.
+6. Phone par update refresh karein. Settings ke end mein SafarBook v0.4.1 check karein. Agar purana version dikh raha hai toh deployment aur PWA refresh check karein. Pending entries ke saath site storage clear na karein.
 
 ## Roadmap aur release status
 

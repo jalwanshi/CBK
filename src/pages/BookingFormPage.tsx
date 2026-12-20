@@ -1,7 +1,7 @@
-import { Suspense, lazy } from 'react'
-import { mapLabels } from '../i18n/translations'
-import { mapKey, duration, validMap, type TripMap } from '../lib/tripMap'
-const TripPlanner = lazy(() => import('../components/TripPlanner'))
+import { Suspense, lazy } from 'react';
+import { mapLabels } from '../i18n/translations';
+import { mapKey, duration, validMap, type TripMap } from '../lib/tripMap';
+const TripPlanner = lazy(() => import('../components/TripPlanner'));
 import { mobileText } from '../i18n/translations';
 import { VehiclePhoto } from '../components/VehiclePhoto';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -25,15 +25,11 @@ import {
   partitionVehiclesByAvailability,
   type BookingSlot,
 } from '../lib/bookingAvailability';
+import {} from '../lib/bookingPersistence';
+import { bookingBalance, resolveIndependentBookingStatus } from '../lib/customerBalance';
 import {
-  ensureBookingPublicReceiptUrl,
-} from '../lib/bookingPersistence';
-import {
-  bookingBalance,
-  resolveIndependentBookingStatus,
-} from '../lib/customerBalance';
-import {
-  extractWholeDayDates, extractIstTimeHHMM,
+  extractWholeDayDates,
+  extractIstTimeHHMM,
   formatTripDateSpan,
   formatTripScheduleSpan,
   resolveBookingCreatedAtIso,
@@ -60,7 +56,9 @@ import {
   clearBookingDraft,
   enqueueOfflineMutation,
   loadBookingDraft,
-  saveBookingDraft, submitTrip, type OfflineBookingPayload,
+  saveBookingDraft,
+  submitTrip,
+  type OfflineBookingPayload,
 } from '../lib/offlineSync';
 import { makeIdempotencyKey, recordBookingPayment } from '../lib/paymentService';
 import { supabase } from '../lib/supabase';
@@ -81,14 +79,7 @@ type WizardStep = 1 | 2 | 3 | 4 | 5 | 6;
 type AdvanceOption = 'none' | 'adjustable' | 'booking_fee' | 'both';
 
 const FARE_TYPES: FareType[] = ['base_km', 'per_km', 'fixed'];
-const PAYMENT_MODES: PaymentMode[] = [
-  'cash',
-  'upi',
-  'bank',
-  'card',
-  'cheque',
-  'other',
-];
+const PAYMENT_MODES: PaymentMode[] = ['cash', 'upi', 'bank', 'card', 'cheque', 'other'];
 
 function numOrZero(raw: string): number {
   const n = Number(raw);
@@ -197,7 +188,9 @@ export function BookingFormPage() {
   const previousStep = useRef<WizardStep>(1);
   const savingLock = useRef(false);
   const backward = previousStep.current > step;
-  useEffect(() => { previousStep.current = step }, [step]);
+  useEffect(() => {
+    previousStep.current = step;
+  }, [step]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [mobileSummaryOpen, setMobileSummaryOpen] = useState(false);
@@ -216,8 +209,9 @@ export function BookingFormPage() {
   const [formDirty, setFormDirty] = useState(false);
 
   const [recoverableDraft, setRecoverableDraft] = useState<StoredDraftState | null>(null);
-  const [confirmedModalData, setConfirmedModalData] =
-    useState<ConfirmedBookingSummaryData | null>(null);
+  const [confirmedModalData, setConfirmedModalData] = useState<ConfirmedBookingSummaryData | null>(
+    null,
+  );
 
   // Step 1: Customer
   const [customerMode, setCustomerMode] = useState<'existing' | 'new'>('new');
@@ -234,7 +228,8 @@ export function BookingFormPage() {
     `BK-${todayYmd.slice(0, 4)}-NEW`,
   );
   const [bookingDate, setBookingDate] = useState(todayYmd);
-  const [journeyTime, setJourneyTime] = useState(''); const [returnTime, setReturnTime] = useState('');
+  const [journeyTime, setJourneyTime] = useState('');
+  const [returnTime, setReturnTime] = useState('');
   const [journeyDate, setJourneyDate] = useState(defaultDate);
   const [returnDate, setReturnDate] = useState(defaultDate);
   const [returnTimeKnown, setReturnTimeKnown] = useState(true);
@@ -245,29 +240,34 @@ export function BookingFormPage() {
   const [vehicleId, setVehicleId] = useState('');
   const [additionalVehicleIds, setAdditionalVehicleIds] = useState<string[]>([]);
   const [ratesCustomized, setRatesCustomized] = useState(false);
-  const [vehicleStartLocation, setVehicleStartLocation] = useState(
-    profile?.garage_location ?? '',
-  );
-  const [tripMap, saveMap] = useState<TripMap>()
-  const [planner, openPlanner] = useState(false)
-  const [staleRoute, stale] = useState(false)
-  const labels = mapLabels(lang)
+  const [vehicleStartLocation, setVehicleStartLocation] = useState(profile?.garage_location ?? '');
+  const [tripMap, saveMap] = useState<TripMap>();
+  const [planner, openPlanner] = useState(false);
+  const [staleRoute, stale] = useState(false);
+  const labels = mapLabels(lang);
   function detach() {
-    if (!tripMap) return
-    saveMap(undefined); setEnteredKm(''); stale(true)
+    if (!tripMap) return;
+    saveMap(undefined);
+    setEnteredKm('');
+    stale(true);
   }
   function applyMapRoute(m: TripMap) {
-    setFormDirty(true); saveMap(m); stale(false)
-    setPickup(m.points[0].label); setDropPlace(m.points[m.points.length - 1].label)
-    setViaStops(m.points.slice(1, -1).map(x => x.label)); setNewStopText('')
-    setDistanceInputMode('one_way'); setEnteredKm((m.meters / 1000).toFixed(1)); openPlanner(false)
+    setFormDirty(true);
+    saveMap(m);
+    stale(false);
+    setPickup(m.points[0].label);
+    setDropPlace(m.points[m.points.length - 1].label);
+    setViaStops(m.points.slice(1, -1).map((x) => x.label));
+    setNewStopText('');
+    setDistanceInputMode('one_way');
+    setEnteredKm((m.meters / 1000).toFixed(1));
+    openPlanner(false);
   }
   const [pickup, setPickup] = useState('');
   const [dropPlace, setDropPlace] = useState('');
   const [viaStops, setViaStops] = useState<string[]>([]);
   const [newStopText, setNewStopText] = useState('');
-  const [distanceInputMode, setDistanceInputMode] =
-    useState<DistanceInputMode>('one_way');
+  const [distanceInputMode, setDistanceInputMode] = useState<DistanceInputMode>('one_way');
   const [enteredKm, setEnteredKm] = useState('0');
   const [repositioningKm, setRepositioningKm] = useState('0');
 
@@ -311,10 +311,7 @@ export function BookingFormPage() {
   const [savingTarget, setSavingTarget] = useState<'confirm' | 'draft' | null>(null);
   const submissionKeyRef = useRef(makeIdempotencyKey('bk'));
 
-  const vehiclePhotoPaths = useMemo(
-    () => vehicles.map((v) => v.photo_path),
-    [vehicles],
-  );
+  const vehiclePhotoPaths = useMemo(() => vehicles.map((v) => v.photo_path), [vehicles]);
   const signedVehicleUrls = useSignedMediaUrls(vehiclePhotoPaths);
 
   const loadData = useCallback(async () => {
@@ -328,7 +325,9 @@ export function BookingFormPage() {
         supabase.from('routes').select('*').order('from_place', { ascending: true }),
         supabase
           .from('bookings')
-          .select('*, booking_vehicles(*), vehicle:vehicles(id, name, reg_number, color), customer:customers(id, name, phone, alternate_phone, address, gstin), payments(*)')
+          .select(
+            '*, booking_vehicles(*), vehicle:vehicles(id, name, reg_number, color), customer:customers(id, name, phone, alternate_phone, address, gstin), payments(*)',
+          )
           .order('start_at', { ascending: true }),
       ]);
 
@@ -361,37 +360,42 @@ export function BookingFormPage() {
           setLoadError(t.bookings.detail.notFoundTitle);
           return;
         }
+        if (['cancelled', 'completed'].includes(target.status)) {
+          navigate('/bookings/' + target.id, { replace: true });
+          return;
+        }
         setExistingBooking(target);
         setCustomerMode('existing');
         setCustomerId(target.customer_id);
         setBookingNumberPreview(
-          target.booking_number ?? `BK-${(target.booking_date ?? todayYmd).slice(0, 4)}-${target.id.slice(0, 4).toUpperCase()}`,
+          target.booking_number ??
+            `BK-${(target.booking_date ?? todayYmd).slice(0, 4)}-${target.id.slice(0, 4).toUpperCase()}`,
         );
         setBookingDate(
-          target.booking_date ||
-          (target.created_at ? toISTDateInput(target.created_at) : todayYmd),
+          target.booking_date || (target.created_at ? toISTDateInput(target.created_at) : todayYmd),
         );
-        const { journeyYmd, returnYmd } = extractWholeDayDates(
-          target.start_at,
-          target.end_at,
-        );
+        const { journeyYmd, returnYmd } = extractWholeDayDates(target.start_at, target.end_at);
         setJourneyDate(journeyYmd);
-        setJourneyTime(extractIstTimeHHMM(target.start_at).replace(/^00:00$/, ''))
-        setReturnTime(extractIstTimeHHMM(target.end_at).replace(/^00:00$/, ''))
-        setAdditionalVehicleIds((target.booking_vehicles ?? []).filter(v => v.vehicle_id !== target.vehicle_id).map(v => v.vehicle_id))
+        setJourneyTime(extractIstTimeHHMM(target.start_at).replace(/^00:00$/, ''));
+        setReturnTime(extractIstTimeHHMM(target.end_at).replace(/^00:00$/, ''));
+        setAdditionalVehicleIds(
+          (target.booking_vehicles ?? [])
+            .filter((v) => v.vehicle_id !== target.vehicle_id)
+            .map((v) => v.vehicle_id),
+        );
         setReturnDate(returnYmd);
         setReturnTimeKnown(target.return_time_known ?? true);
         setReturnDateTouched(true);
 
         const rawJType: JourneyType =
-          target.journey_type ??
-          (target.trip_type === 'one_way' ? 'one_way' : 'two_way');
+          target.journey_type ?? (target.trip_type === 'one_way' ? 'one_way' : 'two_way');
         const jType: JourneyType = rawJType;
         setJourneyType(jType);
         setVehicleId(target.vehicle_id);
         setRatesCustomized(true);
         setVehicleStartLocation(target.vehicle_start_location ?? '');
-        if (validMap(target.pricing_snapshot?.route_map)) saveMap(target.pricing_snapshot.route_map)
+        if (validMap(target.pricing_snapshot?.route_map))
+          saveMap(target.pricing_snapshot.route_map);
         setPickup(target.pickup);
         setDropPlace(target.drop_place ?? '');
         setViaStops(Array.isArray(target.via_stops) ? target.via_stops : []);
@@ -399,9 +403,13 @@ export function BookingFormPage() {
         setDistanceInputMode(dMode);
         setEnteredKm(
           String(
-            (dMode === 'one_way' || validMap(target.pricing_snapshot?.route_map)) && target.one_way_distance != null
+            (dMode === 'one_way' || validMap(target.pricing_snapshot?.route_map)) &&
+              target.one_way_distance != null
               ? target.one_way_distance
-              : target.estimated_km ?? 0,
+              : Math.max(
+                  0,
+                  Number(target.estimated_km ?? 0) - Number(target.repositioning_km ?? 0),
+                ),
           ),
         );
         setRepositioningKm(String(target.repositioning_km ?? 0));
@@ -434,8 +442,7 @@ export function BookingFormPage() {
         }
         const activeV = vList.filter((v) => v.active);
         const initialV =
-          (prefilledVehicleId && activeV.find((v) => v.id === prefilledVehicleId)) ||
-          activeV[0];
+          (prefilledVehicleId && activeV.find((v) => v.id === prefilledVehicleId)) || activeV[0];
         if (initialV) {
           setVehicleId(initialV.id);
           setRate(String(initialV.per_km_rate));
@@ -453,7 +460,15 @@ export function BookingFormPage() {
     } finally {
       setLoading(false);
     }
-  }, [id, isEdit, prefilledVehicleId, profile?.gst_enabled, profile?.gst_rate, t.bookings.detail.notFoundTitle, todayYmd]);
+  }, [
+    id,
+    isEdit,
+    prefilledVehicleId,
+    profile?.gst_enabled,
+    profile?.gst_rate,
+    t.bookings.detail.notFoundTitle,
+    todayYmd,
+  ]);
 
   useEffect(() => {
     void loadData();
@@ -485,7 +500,9 @@ export function BookingFormPage() {
         vehicleStartLocation,
         pickup,
         dropPlace,
-        viaStops, tripMap, staleRoute,
+        viaStops,
+        tripMap,
+        staleRoute,
         distanceInputMode,
         enteredKm,
         repositioningKm,
@@ -520,7 +537,9 @@ export function BookingFormPage() {
         paymentDueDate,
         savedAt: new Date().toISOString(),
       };
-      void saveBookingDraft(payload).catch(() => window.dispatchEvent(new Event('safarbook:storage-error')));
+      void saveBookingDraft(payload).catch(() =>
+        window.dispatchEvent(new Event('safarbook:storage-error')),
+      );
     }, 350);
     return () => window.clearTimeout(handle);
   }, [
@@ -537,7 +556,9 @@ export function BookingFormPage() {
     newCustomerNotes,
     newCustomerGstin,
     bookingDate,
-    journeyDate, journeyTime, returnTime,
+    journeyDate,
+    journeyTime,
+    returnTime,
     returnDate,
     returnTimeKnown,
     journeyType,
@@ -546,7 +567,9 @@ export function BookingFormPage() {
     vehicleStartLocation,
     pickup,
     dropPlace,
-    viaStops, tripMap, staleRoute,
+    viaStops,
+    tripMap,
+    staleRoute,
     distanceInputMode,
     enteredKm,
     repositioningKm,
@@ -592,7 +615,9 @@ export function BookingFormPage() {
     setNewCustomerNotes(d.newCustomerNotes);
     setNewCustomerGstin(d.newCustomerGstin);
     setBookingDate(d.bookingDate);
-    setJourneyDate(d.journeyDate); setJourneyTime(d.journeyTime ?? ''); setReturnTime(d.returnTime ?? '');
+    setJourneyDate(d.journeyDate);
+    setJourneyTime(d.journeyTime ?? '');
+    setReturnTime(d.returnTime ?? '');
     setReturnDate(d.returnDate);
     setReturnTimeKnown(d.returnTimeKnown);
     setJourneyType(d.journeyType);
@@ -601,7 +626,9 @@ export function BookingFormPage() {
     setVehicleStartLocation(d.vehicleStartLocation);
     setPickup(d.pickup);
     setDropPlace(d.dropPlace);
-    setViaStops(d.viaStops); saveMap(validMap(d.tripMap) ? d.tripMap : undefined); stale(!!d.staleRoute);
+    setViaStops(d.viaStops);
+    saveMap(validMap(d.tripMap) ? d.tripMap : undefined);
+    stale(!!d.staleRoute);
     setDistanceInputMode(d.distanceInputMode);
     setEnteredKm(d.enteredKm);
     setRepositioningKm(d.repositioningKm);
@@ -694,15 +721,7 @@ export function BookingFormPage() {
           referenceTodayYmd: todayYmd,
         },
       ),
-    [
-      vehicles,
-      existingSlots,
-      journeyDate,
-      returnDate,
-      returnTimeKnown,
-      existingBooking,
-      todayYmd,
-    ],
+    [vehicles, existingSlots, journeyDate, returnDate, returnTimeKnown, existingBooking, todayYmd],
   );
 
   // Keep default vehicle selection aligned with free vehicles for newly selected dates
@@ -711,7 +730,8 @@ export function BookingFormPage() {
     const stillFree = availability.freeVehicles.some((v) => v.id === vehicleId);
     if (!stillFree) {
       const nextV = availability.freeVehicles[0];
-      setVehicleId(nextV.id); setAdditionalVehicleIds(items => items.filter(x => x !== nextV.id));
+      setVehicleId(nextV.id);
+      setAdditionalVehicleIds((items) => items.filter((x) => x !== nextV.id));
       if (!ratesCustomized) {
         setRate(String(nextV.per_km_rate));
         setBasePrice(String(nextV.base_price));
@@ -746,11 +766,7 @@ export function BookingFormPage() {
     if (customerMode !== 'new') return null;
     const norm = normalizePhoneInput(newCustomerPhone);
     if (!norm || norm.length < 10) return null;
-    return (
-      customers.find(
-        (c) => normalizePhoneInput(c.phone ?? '') === norm,
-      ) ?? null
-    );
+    return customers.find((c) => normalizePhoneInput(c.phone ?? '') === norm) ?? null;
   }, [customerMode, customers, newCustomerPhone]);
 
   const filteredCustomers = useMemo(() => {
@@ -768,9 +784,7 @@ export function BookingFormPage() {
     const q = routeLookup.trim().toLowerCase();
     if (!q) return routes;
     return routes.filter(
-      (r) =>
-        r.from_place.toLowerCase().includes(q) ||
-        r.to_place.toLowerCase().includes(q),
+      (r) => r.from_place.toLowerCase().includes(q) || r.to_place.toLowerCase().includes(q),
     );
   }, [routes, routeLookup]);
 
@@ -905,15 +919,23 @@ export function BookingFormPage() {
     () =>
       [
         { label: t.bookings.tollLabel.replace(/\s*\(₹\)/, ''), amount: numOrZero(toll) },
-        { label: t.bookings.driverChargeLabel.replace(/\s*\(₹\)/, ''), amount: numOrZero(driverCharge) },
+        {
+          label: t.bookings.driverChargeLabel.replace(/\s*\(₹\)/, ''),
+          amount: numOrZero(driverCharge),
+        },
         { label: t.bookings.parkingLabel.replace(/\s*\(₹\)/, ''), amount: numOrZero(parking) },
         { label: t.bookings.nightHaltLabel.replace(/\s*\(₹\)/, ''), amount: numOrZero(nightHalt) },
-        { label: t.bookingV3.fields.waitingCharges.replace(/\s*\(₹\)/, ''), amount: numOrZero(waitingCharges) },
-        { label: t.bookingV3.fields.extraKmCharges.replace(/\s*\(₹\)/, ''), amount: numOrZero(extraKmCharges) },
+        {
+          label: t.bookingV3.fields.waitingCharges.replace(/\s*\(₹\)/, ''),
+          amount: numOrZero(waitingCharges),
+        },
+        {
+          label: t.bookingV3.fields.extraKmCharges.replace(/\s*\(₹\)/, ''),
+          amount: numOrZero(extraKmCharges),
+        },
         {
           label:
-            otherChargeName.trim() ||
-            t.bookings.otherChargeAmountLabel.replace(/\s*\(₹\)/, ''),
+            otherChargeName.trim() || t.bookings.otherChargeAmountLabel.replace(/\s*\(₹\)/, ''),
           amount: numOrZero(otherCharge),
         },
       ].filter((item) => item.amount > 0),
@@ -932,7 +954,8 @@ export function BookingFormPage() {
 
   function handleSelectVehicle(v: Vehicle) {
     setFormDirty(true);
-    setVehicleId(v.id); setAdditionalVehicleIds(items => items.filter(x => x !== v.id));
+    setVehicleId(v.id);
+    setAdditionalVehicleIds((items) => items.filter((x) => x !== v.id));
     if (!ratesCustomized) {
       setRate(String(v.per_km_rate));
       setBasePrice(String(v.base_price));
@@ -941,10 +964,10 @@ export function BookingFormPage() {
 
   function applyRoute(r: RouteItem) {
     setFormDirty(true);
-    detach(); setPickup(r.from_place);
+    detach();
+    setPickup(r.from_place);
     setDropPlace(r.to_place);
-    const fixedAmt =
-      journeyType === 'one_way' ? r.one_way_price : r.round_trip_price;
+    const fixedAmt = journeyType === 'one_way' ? r.one_way_price : r.round_trip_price;
     if (fixedAmt != null && fixedAmt > 0) {
       setFareType('fixed');
       setFixedPrice(String(fixedAmt));
@@ -976,20 +999,34 @@ export function BookingFormPage() {
         return t.bookingV3.wizard.allBusyAlert;
       }
     }
-    if (targetStep === 4 && (discountType === 'percentage' && numOrZero(discountValue) > 100 || gstEnabled && numOrZero(gstRate) > 100)) return '0 – 100%'
-    if (targetStep === 5 && (feePaidNowNum > feePayableNum || adjAdvancePaidNum > liveFinance.journeyTotal)) return t.accounts.validation.amountInvalid
+    if (
+      targetStep === 4 &&
+      ((discountType === 'percentage' && numOrZero(discountValue) > 100) ||
+        (gstEnabled && numOrZero(gstRate) > 100))
+    )
+      return '0 – 100%';
+    if (
+      targetStep === 5 &&
+      (feePaidNowNum > feePayableNum || adjAdvancePaidNum > liveFinance.journeyTotal)
+    )
+      return t.accounts.validation.amountInvalid;
     if (targetStep === 3) {
       if (staleRoute && fareType !== 'fixed') return labels.stale;
       if (!vehicleId) return t.bookings.validation.vehicleRequired;
       if (!pickup.trim()) return t.bookings.validation.pickupRequired;
-      if (additionalVehicleIds.some(id => !availability.freeVehicles.some(v => v.id === id))) return t.bookings.doubleBookingError;
-      const isBusy = availability.busyVehicles.some((bv) => [vehicleId, ...additionalVehicleIds].includes(bv.vehicle.id));
+      if (additionalVehicleIds.some((id) => !availability.freeVehicles.some((v) => v.id === id)))
+        return t.bookings.doubleBookingError;
+      const isBusy = availability.busyVehicles.some((bv) =>
+        [vehicleId, ...additionalVehicleIds].includes(bv.vehicle.id),
+      );
       if (isBusy) return t.bookings.doubleBookingError;
     }
     return null;
   }
 
-  useEffect(() => { document.querySelector('[data-page-content]')?.scrollTo({ top: 0, behavior: 'instant' }) }, [step])
+  useEffect(() => {
+    document.querySelector('[data-page-content]')?.scrollTo({ top: 0, behavior: 'instant' });
+  }, [step]);
   function handleNextStep() {
     setSubmitError(null);
     const err = validateStep(step);
@@ -1005,9 +1042,18 @@ export function BookingFormPage() {
     setSubmitError(null);
 
     if (mode === 'draft' && (feePaidNowNum > 0 || adjAdvancePaidNum > 0)) {
-      setSubmitError(t.bookingV3.actions.confirmBookingShort + ' · ' + t.bookings.validation.paymentAmountInvalid); return
+      setSubmitError(
+        t.bookingV3.actions.confirmBookingShort +
+          ' · ' +
+          t.bookings.validation.paymentAmountInvalid,
+      );
+      return;
     }
-    if (!scheduleRange.valid) { setStep(2); setSubmitError(t.bookings.validation.endAfterStart); return }
+    if (!scheduleRange.valid) {
+      setStep(2);
+      setSubmitError(t.bookings.validation.endAfterStart);
+      return;
+    }
     if (mode === 'confirm') {
       for (const s of [1, 2, 3, 4, 5] as WizardStep[]) {
         const err = validateStep(s);
@@ -1027,16 +1073,13 @@ export function BookingFormPage() {
       if (!vehicleId || !pickup.trim()) {
         setStep(3);
         setSubmitError(
-          !vehicleId
-            ? t.bookings.validation.vehicleRequired
-            : t.bookings.validation.pickupRequired,
+          !vehicleId ? t.bookings.validation.vehicleRequired : t.bookings.validation.pickupRequired,
         );
         return;
       }
     }
 
-    const legacyTripType: TripType =
-      journeyType === 'one_way' ? 'one_way' : 'round_trip';
+    const legacyTripType: TripType = journeyType === 'one_way' ? 'one_way' : 'round_trip';
     const legacyStatus =
       mode === 'draft'
         ? 'enquiry'
@@ -1045,9 +1088,7 @@ export function BookingFormPage() {
           : 'confirmed';
     const independentBookingStatus = mode === 'draft' ? 'draft' : 'confirmed';
     const independentJourneyStatus =
-      isEdit && existingBooking?.journey_status
-        ? existingBooking.journey_status
-        : 'not_started';
+      isEdit && existingBooking?.journey_status ? existingBooking.journey_status : 'not_started';
 
     const actor = profile?.full_name || user.email || null;
     const pricingSnapshot: BookingPricingSnapshot = {
@@ -1081,15 +1122,14 @@ export function BookingFormPage() {
       new Set([vehicleId, ...additionalVehicleIds.filter((x) => x !== vehicleId)]),
     );
 
-    const isOffline =
-      typeof navigator !== 'undefined' && navigator.onLine === false;
+    const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
 
     if (savingLock.current) return;
     savingLock.current = true;
     setSavingTarget(mode);
     try {
       let generatedBkNo = isEdit
-        ? existingBooking?.booking_number ?? bookingNumberPreview
+        ? (existingBooking?.booking_number ?? bookingNumberPreview)
         : isOffline
           ? 'OFF-' + submissionKeyRef.current.slice(-10).toUpperCase()
           : bookingNumberPreview;
@@ -1146,9 +1186,7 @@ export function BookingFormPage() {
       };
 
       const initialPaymentsPayload: Array<
-        Parameters<typeof recordBookingPayment>[0] extends infer P
-        ? Omit<P, 'bookingId'>
-        : never
+        Parameters<typeof recordBookingPayment>[0] extends infer P ? Omit<P, 'bookingId'> : never
       > = [];
 
       if (mode === 'confirm' && !isEdit && feePaidNowNum > 0) {
@@ -1160,9 +1198,7 @@ export function BookingFormPage() {
           mode: advanceMode,
           paidOn: advanceDate || todayYmd,
           reference: advanceReference.trim() || null,
-          note:
-            advanceNote.trim() ||
-            t.bookingV3.advanceOptions.bookingFeeTitle,
+          note: advanceNote.trim() || t.bookingV3.advanceOptions.bookingFeeTitle,
           adjustsBill: false,
           isAdvance: true,
           actor,
@@ -1196,23 +1232,35 @@ export function BookingFormPage() {
           newCustomer:
             customerMode === 'new'
               ? {
-                name: newCustomerName.trim(),
-                phone: normalizePhoneInput(newCustomerPhone),
-                alternate_phone: normalizePhoneInput(newCustomerAltPhone),
-                address: newCustomerAddress.trim() || null,
-                notes: newCustomerNotes.trim() || null,
-                gstin: newCustomerGstin.trim().toUpperCase() || null,
-              }
+                  name: newCustomerName.trim(),
+                  phone: normalizePhoneInput(newCustomerPhone),
+                  alternate_phone: normalizePhoneInput(newCustomerAltPhone),
+                  address: newCustomerAddress.trim() || null,
+                  notes: newCustomerNotes.trim() || null,
+                  gstin: newCustomerGstin.trim().toUpperCase() || null,
+                }
               : undefined,
         },
-        editId: existingBooking?.id, version: existingBooking?.updated_at,
+        editId: existingBooking?.id,
+        version: existingBooking?.updated_at,
       };
       if (isOffline) {
         await enqueueOfflineMutation({
-          id: submissionKeyRef.current, idempotencyKey: submissionKeyRef.current, kind: 'create_booking',
-          summary: [customerMode === 'new' ? newCustomerName : selectedCustomer?.name, selectedVehicle?.name].join(' · '), payload: request
-        })
-        if (isEdit) { setFormDirty(false); showToast({ message: t.bookingV3.sync.offlineNotice }); navigate('/bookings'); return }
+          id: submissionKeyRef.current,
+          idempotencyKey: submissionKeyRef.current,
+          kind: 'create_booking',
+          summary: [
+            customerMode === 'new' ? newCustomerName : selectedCustomer?.name,
+            selectedVehicle?.name,
+          ].join(' · '),
+          payload: request,
+        });
+        if (isEdit) {
+          setFormDirty(false);
+          showToast({ message: t.bookingV3.sync.offlineNotice });
+          navigate('/bookings');
+          return;
+        }
         await clearBookingDraft();
         setFormDirty(false);
         const offlineBookingPreview: BookingWithRelations = {
@@ -1248,15 +1296,15 @@ export function BookingFormPage() {
             name:
               customerMode === 'new'
                 ? newCustomerName.trim()
-                : selectedCustomer?.name ?? 'Customer',
+                : (selectedCustomer?.name ?? 'Customer'),
             phone:
               customerMode === 'new'
                 ? normalizePhoneInput(newCustomerPhone)
-                : selectedCustomer?.phone ?? null,
+                : (selectedCustomer?.phone ?? null),
             address:
               customerMode === 'new'
                 ? newCustomerAddress.trim() || null
-                : selectedCustomer?.address ?? null,
+                : (selectedCustomer?.address ?? null),
           },
           payments: [],
         };
@@ -1287,11 +1335,17 @@ export function BookingFormPage() {
         return;
       }
 
-      const { booking: savedBooking, customer: resolvedCustomerObj } = await submitTrip(request)
-      generatedBkNo = savedBooking.booking_number ?? generatedBkNo
-      setFormDirty(false)
-      if (isEdit) { showToast({ message: t.common.save }); navigate('/bookings/' + savedBooking.id); return }
-      await clearBookingDraft().catch(() => window.dispatchEvent(new Event('safarbook:storage-error')))
+      const { booking: savedBooking, customer: resolvedCustomerObj } = await submitTrip(request);
+      generatedBkNo = savedBooking.booking_number ?? generatedBkNo;
+      setFormDirty(false);
+      if (isEdit) {
+        showToast({ message: t.common.save });
+        navigate('/bookings/' + savedBooking.id);
+        return;
+      }
+      await clearBookingDraft().catch(() =>
+        window.dispatchEvent(new Event('safarbook:storage-error')),
+      );
       const previewBookingVehicles = allVehicleIds
         .map((vid, idx) => {
           const vObj = vehicles.find((x) => x.id === vid);
@@ -1303,9 +1357,7 @@ export function BookingFormPage() {
             assigned_start_at: scheduleRange.startIso,
             assigned_end_at: scheduleRange.endIso,
             status:
-              independentBookingStatus === 'draft'
-                ? ('draft' as const)
-                : ('confirmed' as const),
+              independentBookingStatus === 'draft' ? ('draft' as const) : ('confirmed' as const),
             vehicle: vObj,
           };
         })
@@ -1318,20 +1370,11 @@ export function BookingFormPage() {
         via_stops: viaStops,
         vehicle: selectedVehicle,
         customer: resolvedCustomerObj,
-        booking_vehicles:
-          previewBookingVehicles.length > 0 ? previewBookingVehicles : undefined,
+        booking_vehicles: previewBookingVehicles.length > 0 ? previewBookingVehicles : undefined,
         payments: [],
       };
 
-      const receiptUrl =
-        mode === 'confirm'
-          ? await ensureBookingPublicReceiptUrl({
-            booking: previewBookingObj,
-            profile,
-            actor: actor ?? user.email ?? user.id,
-          })
-          : null;
-
+      const receiptUrl = null;
       setConfirmedModalData({
         booking: previewBookingObj,
         bookingNumber: generatedBkNo,
@@ -1354,7 +1397,11 @@ export function BookingFormPage() {
         receiptUrl,
       });
     } catch (err) {
-      setSubmitError(getDbErrorKind(err) === 'doubleBooking' ? t.bookings.doubleBookingError : (err as Error)?.message ?? String(err));
+      setSubmitError(
+        getDbErrorKind(err) === 'doubleBooking'
+          ? t.bookings.doubleBookingError
+          : ((err as Error)?.message ?? String(err)),
+      );
     } finally {
       savingLock.current = false;
       setSavingTarget(null);
@@ -1406,8 +1453,8 @@ export function BookingFormPage() {
             </div>
             <div className="flex justify-between gap-2">
               <span className="text-[var(--text-muted)]">
-                {t.bookingV3.wizard.distanceChargeComponent} ({fareComponents.extraKmBeyondFree} km ×{' '}
-                {formatINR(numOrZero(rate))}/km)
+                {t.bookingV3.wizard.distanceChargeComponent} ({fareComponents.extraKmBeyondFree} km
+                × {formatINR(numOrZero(rate))}/km)
               </span>
               <span className="font-semibold text-[var(--text)]">
                 {formatINR(fareComponents.distanceComponent)}
@@ -1459,9 +1506,7 @@ export function BookingFormPage() {
             <span className="text-[var(--text-muted)]">
               {t.bookingV3.wizard.extraChargesSubtotal}
             </span>
-            <span className="text-[var(--text)]">
-              + {formatINR(liveFinance.additionalCharges)}
-            </span>
+            <span className="text-[var(--text)]">+ {formatINR(liveFinance.additionalCharges)}</span>
           </div>
         ) : null}
 
@@ -1480,9 +1525,7 @@ export function BookingFormPage() {
         {gstEnabled && (liveFinance.gst > 0 || numOrZero(gstRate) > 0) ? (
           <>
             <div className="flex justify-between gap-2 border-t border-dashed border-[var(--border)] pt-1.5">
-              <span className="text-[var(--text-muted)]">
-                {t.bookingV3.wizard.taxableSubtotal}
-              </span>
+              <span className="text-[var(--text-muted)]">{t.bookingV3.wizard.taxableSubtotal}</span>
               <span className="font-semibold text-[var(--text)]">
                 {formatINR(liveFinance.subtotal)}
               </span>
@@ -1504,9 +1547,7 @@ export function BookingFormPage() {
               </>
             ) : (
               <div className="flex justify-between gap-2">
-                <span className="text-[var(--text-muted)]">
-                  IGST ({numOrZero(gstRate)}%)
-                </span>
+                <span className="text-[var(--text-muted)]">IGST ({numOrZero(gstRate)}%)</span>
                 <span className="font-semibold text-[var(--text)]">
                   {formatINR(gstSplitBreakdown.igst)}
                 </span>
@@ -1532,17 +1573,13 @@ export function BookingFormPage() {
             ) : null}
             <div className="flex justify-between gap-2 border-t border-[var(--border)] pt-2 text-sm font-extrabold">
               <span className="text-[var(--text)]">{t.bookingV3.wizard.grandTotalPayable}</span>
-              <span className="text-[var(--text)]">
-                {formatINR(liveFinance.grandTotalPayable)}
-              </span>
+              <span className="text-[var(--text)]">{formatINR(liveFinance.grandTotalPayable)}</span>
             </div>
             {includePayments ? (
               <>
                 <div className="flex justify-between gap-2 text-[var(--success)]">
                   <span>{t.bookings.paidLabel}</span>
-                  <span className="font-bold">
-                    {formatINR(liveFinance.netPaymentsReceived)}
-                  </span>
+                  <span className="font-bold">{formatINR(liveFinance.netPaymentsReceived)}</span>
                 </div>
                 <div className="flex justify-between gap-2 text-sm font-extrabold text-[var(--accent)]">
                   <span>{t.bookings.balanceLabel}</span>
@@ -1592,9 +1629,7 @@ export function BookingFormPage() {
           ) : (
             <button
               type="button"
-              onClick={() =>
-                formDirty ? setLeaveConfirmOpen(true) : navigate(backTarget)
-              }
+              onClick={() => (formDirty ? setLeaveConfirmOpen(true) : navigate(backTarget))}
               className="inline-flex min-h-[48px] items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--surface-sunken)] px-3.5 text-xs font-semibold whitespace-nowrap text-[var(--text)] transition active:scale-[0.98] sm:px-4 sm:text-sm"
             >
               {t.common.cancel}
@@ -1608,9 +1643,7 @@ export function BookingFormPage() {
               onClick={() => void handleSaveBooking('draft')}
               className="inline-flex min-h-[48px] items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-xs font-bold whitespace-nowrap text-[var(--text)] transition active:scale-[0.98] disabled:opacity-60 sm:px-4 sm:text-sm"
             >
-              {savingTarget === 'draft'
-                ? t.common.saving
-                : t.bookingV3.actions.saveDraftShort}
+              {savingTarget === 'draft' ? t.common.saving : t.bookingV3.actions.saveDraftShort}
             </button>
           ) : null}
 
@@ -1627,17 +1660,29 @@ export function BookingFormPage() {
             <button
               type="button"
               disabled={savingTarget !== null}
-              data-confirm={confirmedModalData?.celebrate ? 'done' : savingTarget === 'confirm' ? 'waiting' : 'ready'}
+              data-confirm={
+                confirmedModalData?.celebrate
+                  ? 'done'
+                  : savingTarget === 'confirm'
+                    ? 'waiting'
+                    : 'ready'
+              }
               onClick={() => void handleSaveBooking('confirm')}
               className="inline-flex min-h-[48px] flex-auto items-center justify-center gap-1 rounded-full bg-[var(--accent)] px-3.5 text-xs font-bold whitespace-nowrap text-[var(--on-accent)] shadow-[var(--shadow-sm)] transition active:scale-[0.98] hover:bg-[var(--accent-hover)] disabled:opacity-60 sm:gap-1.5 sm:px-4 sm:text-sm"
             >
-              <Icon name={savingTarget === 'confirm' ? 'refresh' : 'checkCircle'} size={16} className="shrink-0" />
+              <Icon
+                name={savingTarget === 'confirm' ? 'refresh' : 'checkCircle'}
+                size={16}
+                className="shrink-0"
+              />
               <span>
-                {confirmedModalData?.celebrate ? mobile('success') : savingTarget === 'confirm'
-                  ? t.common.saving
-                  : isEdit
-                    ? t.common.save
-                    : t.bookingV3.actions.confirmBookingShort}
+                {confirmedModalData?.celebrate
+                  ? mobile('success')
+                  : savingTarget === 'confirm'
+                    ? t.common.saving
+                    : isEdit
+                      ? t.common.save
+                      : t.bookingV3.actions.confirmBookingShort}
               </span>
             </button>
           )}
@@ -1654,9 +1699,7 @@ export function BookingFormPage() {
               <p className="font-bold text-[var(--text)]">
                 {t.bookingV3.actions.recoverDraftTitle}
               </p>
-              <p className="text-[var(--text-muted)]">
-                {t.bookingV3.actions.recoverDraftBody}
-              </p>
+              <p className="text-[var(--text-muted)]">{t.bookingV3.actions.recoverDraftBody}</p>
             </div>
             <div className="flex gap-2">
               <button
@@ -1682,10 +1725,16 @@ export function BookingFormPage() {
 
         {/* 6-Step Horizontal Connected Stepper */}
         <nav
-          data-wizard aria-label={mobile("step")}
+          data-wizard
+          aria-label={mobile('step')}
           className="relative rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-1.5 py-2.5 shadow-[var(--shadow-sm)] sm:px-4 sm:py-3"
         >
-          <header className="step-caption"><span>{mobile('step')} {step} / 6</span><strong>{STEP_LABELS[step - 1].label}</strong></header>
+          <header className="step-caption">
+            <span>
+              {mobile('step')} {step} / 6
+            </span>
+            <strong>{STEP_LABELS[step - 1].label}</strong>
+          </header>
           <div
             aria-hidden="true"
             className="pointer-events-none absolute top-[24px] right-[8.5%] left-[8.5%] h-[2px] bg-[var(--border)] sm:top-[28px]"
@@ -1701,7 +1750,10 @@ export function BookingFormPage() {
               const completed = step > item.num;
               return (
                 <button
-                  key={item.num} aria-label={item.label} aria-current={active ? "step" : undefined} data-filled={active || completed}
+                  key={item.num}
+                  aria-label={item.label}
+                  aria-current={active ? 'step' : undefined}
+                  data-filled={active || completed}
                   type="button"
                   onClick={() => {
                     if (item.num < step) {
@@ -1720,20 +1772,22 @@ export function BookingFormPage() {
                   className="flex min-h-[54px] flex-col items-center justify-start gap-1 px-0.5 text-center transition focus-visible:outline-2"
                 >
                   <span
-                    className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold transition sm:h-8 sm:w-8 ${completed
+                    className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold transition sm:h-8 sm:w-8 ${
+                      completed
                         ? 'bg-[var(--success)] text-[var(--on-success)] shadow-xs'
                         : active
                           ? 'bg-[var(--accent)] text-[var(--on-accent)] ring-4 ring-[var(--accent)]/25 shadow-sm'
                           : 'border border-[var(--border-strong)] bg-[var(--surface-sunken)] text-[var(--text-muted)]'
-                      }`}
+                    }`}
                   >
                     {completed ? <Icon name="check" size={16} strokeWidth={2.5} /> : item.num}
                   </span>
                   <span
-                    className={`w-full text-[9.5px] leading-[1.15] font-semibold break-words sm:text-xs ${active || completed
+                    className={`w-full text-[9.5px] leading-[1.15] font-semibold break-words sm:text-xs ${
+                      active || completed
                         ? 'font-bold text-[var(--text)]'
                         : 'text-[var(--text-muted)]'
-                      }`}
+                    }`}
                   >
                     {item.label}
                   </span>
@@ -1754,7 +1808,12 @@ export function BookingFormPage() {
 
         {/* Main Grid: Active Wizard Step + Desktop Sticky Financial Summary (Steps 4–6) */}
         <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
-          <div key={step} data-backward={backward} data-stage={step} className={`sb-step min-w-0 space-y-4 ${step >= 4 ? 'lg:col-span-8' : 'lg:col-span-12'}`}>
+          <div
+            key={step}
+            data-backward={backward}
+            data-stage={step}
+            className={`sb-step min-w-0 space-y-4 ${step >= 4 ? 'lg:col-span-8' : 'lg:col-span-12'}`}
+          >
             {/* STEP 1: CUSTOMER INFORMATION */}
             {step === 1 ? (
               <section className={cardClass}>
@@ -1773,10 +1832,11 @@ export function BookingFormPage() {
                       setCustomerMode('existing');
                       setCustomerPickerOpen(true);
                     }}
-                    className={`min-h-[44px] rounded-xl border px-3 text-xs font-bold transition ${customerMode === 'existing'
+                    className={`min-h-[44px] rounded-xl border px-3 text-xs font-bold transition ${
+                      customerMode === 'existing'
                         ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)] shadow-xs'
                         : 'border-[var(--border)] bg-[var(--surface-sunken)] text-[var(--text)]'
-                      }`}
+                    }`}
                   >
                     {t.bookings.existingCustomerTab}
                   </button>
@@ -1786,10 +1846,11 @@ export function BookingFormPage() {
                       setFormDirty(true);
                       setCustomerMode('new');
                     }}
-                    className={`min-h-[44px] rounded-xl border px-3 text-xs font-bold transition ${customerMode === 'new'
+                    className={`min-h-[44px] rounded-xl border px-3 text-xs font-bold transition ${
+                      customerMode === 'new'
                         ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)] shadow-xs'
                         : 'border-[var(--border)] bg-[var(--surface-sunken)] text-[var(--text)]'
-                      }`}
+                    }`}
                   >
                     {t.bookings.newCustomerTab}
                   </button>
@@ -2121,12 +2182,32 @@ export function BookingFormPage() {
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
-                  <label className="text-xs font-semibold">{t.bookingV3.fields.journeyTime}
-                    <input className={inputClass} type="time" value={journeyTime} onChange={e => { setJourneyTime(e.target.value); setFormDirty(true) }} />
+                  <label className="text-xs font-semibold">
+                    {t.bookingV3.fields.journeyTime}
+                    <input
+                      className={inputClass}
+                      type="time"
+                      value={journeyTime}
+                      onChange={(e) => {
+                        setJourneyTime(e.target.value);
+                        setFormDirty(true);
+                      }}
+                    />
                   </label>
-                  {returnTimeKnown && <label className="text-xs font-semibold">{t.bookingV3.fields.returnTime}
-                    <input className={inputClass} type="time" value={returnTime} onChange={e => { setReturnTime(e.target.value); setFormDirty(true) }} />
-                  </label>}
+                  {returnTimeKnown && (
+                    <label className="text-xs font-semibold">
+                      {t.bookingV3.fields.returnTime}
+                      <input
+                        className={inputClass}
+                        type="time"
+                        value={returnTime}
+                        onChange={(e) => {
+                          setReturnTime(e.target.value);
+                          setFormDirty(true);
+                        }}
+                      />
+                    </label>
+                  )}
                 </div>
                 <div className="space-y-2.5 border-t border-[var(--border)] pt-2">
                   <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 text-sm font-semibold text-[var(--text)]">
@@ -2162,10 +2243,11 @@ export function BookingFormPage() {
                     </div>
                     {vehicles.length > 0 ? (
                       <span
-                        className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-bold tabular-nums ${availability.freeVehicles.length > 0
+                        className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-bold tabular-nums ${
+                          availability.freeVehicles.length > 0
                             ? 'bg-[var(--success-soft)] text-[var(--success)]'
                             : 'bg-[var(--danger-soft)] text-[var(--danger)]'
-                          }`}
+                        }`}
                       >
                         {t.bookingV3.wizard.availableCount.replace(
                           '{count}',
@@ -2188,22 +2270,24 @@ export function BookingFormPage() {
                         return (
                           <div
                             key={day.ymd}
-                            className={`rounded-xl border p-2.5 text-xs ${hasBusy
+                            className={`rounded-xl border p-2.5 text-xs ${
+                              hasBusy
                                 ? 'border-[var(--danger)]/35 bg-[var(--danger-soft)]/50'
                                 : 'border-[var(--border)] bg-[var(--surface)]/75'
-                              }`}
+                            }`}
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <span className="font-bold text-[var(--text)] tabular-nums">
                                 {formatDateDDMMMYYYY(day.ymd)}
                               </span>
                               <span
-                                className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${hasBusy && day.freeVehicles.length === 0
+                                className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                                  hasBusy && day.freeVehicles.length === 0
                                     ? 'bg-[var(--danger-soft)] text-[var(--danger)]'
                                     : hasBusy
                                       ? 'bg-[var(--warning-soft)] text-[var(--warning)]'
                                       : 'bg-[var(--success-soft)] text-[var(--success)]'
-                                  }`}
+                                }`}
                               >
                                 {hasBusy
                                   ? `${day.busyEntries.length} ${t.bookingV3.wizard.dateBusyTag}`
@@ -2225,8 +2309,8 @@ export function BookingFormPage() {
                                       : ''}
                                     {entry.slot.pickup
                                       ? ` (${[entry.slot.pickup, entry.slot.drop_place]
-                                        .filter(Boolean)
-                                        .join(' → ')})`
+                                          .filter(Boolean)
+                                          .join(' → ')})`
                                       : ''}
                                   </p>
                                 ))}
@@ -2265,10 +2349,11 @@ export function BookingFormPage() {
                         {dateWiseSchedule.upcomingBooked.slice(0, 6).map((item) => (
                           <div
                             key={`${item.slot.id}-${item.vehicle.id}`}
-                            className={`flex flex-wrap items-center justify-between gap-2.5 rounded-xl border px-3 py-2.5 text-xs ${item.overlapsSelected
+                            className={`flex flex-wrap items-center justify-between gap-2.5 rounded-xl border px-3 py-2.5 text-xs ${
+                              item.overlapsSelected
                                 ? 'border-[var(--danger)]/45 bg-[var(--danger-soft)] text-[var(--danger)]'
                                 : 'border-[var(--border)] bg-[var(--surface)]/80 text-[var(--text)]'
-                              }`}
+                            }`}
                           >
                             <div className="flex min-w-0 items-center gap-2.5">
                               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)] text-[var(--text-muted)]">
@@ -2302,7 +2387,25 @@ export function BookingFormPage() {
             ) : null}
 
             {/* STEP 3: VEHICLE & ROUTE INFORMATION */}
-            {step === 3 && additionalVehicleIds.length > 0 && <div className="flex flex-wrap gap-1.5">{additionalVehicleIds.filter(x => x !== vehicleId).map(id => <button type="button" className="sb-action" key={id} onClick={() => { setAdditionalVehicleIds(items => items.filter(x => x !== id)); setFormDirty(true) }}>{vehicles.find(v => v.id === id)?.reg_number} ×</button>)}</div>}
+            {step === 3 && additionalVehicleIds.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {additionalVehicleIds
+                  .filter((x) => x !== vehicleId)
+                  .map((id) => (
+                    <button
+                      type="button"
+                      className="sb-action"
+                      key={id}
+                      onClick={() => {
+                        setAdditionalVehicleIds((items) => items.filter((x) => x !== id));
+                        setFormDirty(true);
+                      }}
+                    >
+                      {vehicles.find((v) => v.id === id)?.reg_number} ×
+                    </button>
+                  ))}
+              </div>
+            )}
             {step === 3 ? (
               <section className={cardClass}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2323,10 +2426,43 @@ export function BookingFormPage() {
                   ) : null}
                 </div>
 
-                <button type="button" className="sb-map-entry" data-testid="plan-on-map" title={mapKey ? labels.title : labels.setup} onClick={() => mapKey ? openPlanner(true) : showToast({ message: labels.setup })}>
-                  <Icon name="route" /><span>{labels.title}<small>{tripMap ? labels.one + ' · ' + (tripMap.meters / 1000).toFixed(1) + ' km · ' + duration(tripMap.seconds) : mapKey ? labels.hint : labels.activate}</small></span><Icon name="chevronRight" />
+                <button
+                  type="button"
+                  className="sb-map-entry"
+                  data-testid="plan-on-map"
+                  title={mapKey ? labels.title : labels.setup}
+                  onClick={() =>
+                    mapKey ? openPlanner(true) : showToast({ message: labels.setup })
+                  }
+                >
+                  <Icon name="route" />
+                  <span>
+                    {labels.title}
+                    <small>
+                      {tripMap
+                        ? labels.one +
+                          ' · ' +
+                          (tripMap.meters / 1000).toFixed(1) +
+                          ' km · ' +
+                          duration(tripMap.seconds)
+                        : mapKey
+                          ? labels.hint
+                          : labels.activate}
+                    </small>
+                  </span>
+                  <Icon name="chevronRight" />
                 </button>
-                {planner && <Suspense fallback={<p role="status">{labels.busy}</p>}><TripPlanner lang={lang} labels={[pickup, ...viaStops, dropPlace]} saved={tripMap} close={() => openPlanner(false)} onApply={applyMapRoute} /></Suspense>}
+                {planner && (
+                  <Suspense fallback={<p role="status">{labels.busy}</p>}>
+                    <TripPlanner
+                      lang={lang}
+                      labels={[pickup, ...viaStops, dropPlace]}
+                      saved={tripMap}
+                      close={() => openPlanner(false)}
+                      onApply={applyMapRoute}
+                    />
+                  </Suspense>
+                )}
 
                 {/* Journey Type: One Way & Two Way */}
                 <div className="grid grid-cols-3 gap-2">
@@ -2336,13 +2472,17 @@ export function BookingFormPage() {
                       type="button"
                       onClick={() => {
                         setFormDirty(true);
-                        if (tripMap && jt !== journeyType && distanceInputMode === 'total') { setEnteredKm((tripMap.meters / 1000).toFixed(1)); setDistanceInputMode('one_way') }
+                        if (tripMap && jt !== journeyType && distanceInputMode === 'total') {
+                          setEnteredKm((tripMap.meters / 1000).toFixed(1));
+                          setDistanceInputMode('one_way');
+                        }
                         setJourneyType(jt);
                       }}
-                      className={`min-h-[44px] rounded-xl border px-3 text-xs font-bold transition ${journeyType === jt
+                      className={`min-h-[44px] rounded-xl border px-3 text-xs font-bold transition ${
+                        journeyType === jt
                           ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)] shadow-xs'
                           : 'border-[var(--border)] bg-[var(--surface-sunken)] text-[var(--text)]'
-                        }`}
+                      }`}
                     >
                       {t.bookingV3.fields.journeyType[jt]}
                     </button>
@@ -2372,10 +2512,11 @@ export function BookingFormPage() {
                       return (
                         <div
                           key={v.id}
-                          className={`rounded-2xl border p-2.5 transition ${selected
+                          className={`rounded-2xl border p-2.5 transition ${
+                            selected
                               ? 'border-[var(--accent)] bg-[var(--accent-soft)] ring-1 ring-[var(--accent)]'
                               : 'border-[var(--border)] bg-[var(--surface-sunken)]'
-                            }`}
+                          }`}
                         >
                           <button
                             type="button"
@@ -2403,7 +2544,11 @@ export function BookingFormPage() {
                                 <Icon name="check" size={16} strokeWidth={2.5} />
                               </span>
                             ) : (
-                              <Icon name="chevronRight" size={16} className="shrink-0 text-[var(--text-muted)]" />
+                              <Icon
+                                name="chevronRight"
+                                size={16}
+                                className="shrink-0 text-[var(--text-muted)]"
+                              />
                             )}
                           </button>
 
@@ -2485,7 +2630,8 @@ export function BookingFormPage() {
                         value={pickup}
                         onChange={(e) => {
                           setFormDirty(true);
-                          detach(); setPickup(e.target.value);
+                          detach();
+                          setPickup(e.target.value);
                         }}
                         placeholder={t.bookings.pickupPlaceholder}
                         className={INNER_INPUT_CLASS}
@@ -2507,7 +2653,8 @@ export function BookingFormPage() {
                         value={dropPlace}
                         onChange={(e) => {
                           setFormDirty(true);
-                          detach(); setDropPlace(e.target.value);
+                          detach();
+                          setDropPlace(e.target.value);
                         }}
                         placeholder={t.bookings.dropPlaceholder}
                         className={INNER_INPUT_CLASS}
@@ -2538,7 +2685,8 @@ export function BookingFormPage() {
                       onClick={() => {
                         if (!newStopText.trim()) return;
                         setFormDirty(true);
-                        detach(); setViaStops((prev) => [...prev, newStopText.trim()]);
+                        detach();
+                        setViaStops((prev) => [...prev, newStopText.trim()]);
                         setNewStopText('');
                       }}
                       className="inline-flex min-h-[48px] shrink-0 items-center gap-1 rounded-full bg-[var(--accent)] px-4 text-xs font-bold text-[var(--on-accent)] shadow-xs transition active:scale-[0.98]"
@@ -2559,9 +2707,8 @@ export function BookingFormPage() {
                             type="button"
                             onClick={() => {
                               setFormDirty(true);
-                              detach(); setViaStops((prev) =>
-                                prev.filter((_, i) => i !== idx),
-                              );
+                              detach();
+                              setViaStops((prev) => prev.filter((_, i) => i !== idx));
                             }}
                             aria-label="Remove stop"
                             className="text-[var(--danger)]"
@@ -2574,8 +2721,20 @@ export function BookingFormPage() {
                   ) : null}
                 </div>
 
-                {staleRoute && <p role="alert" className="text-sm text-[var(--danger)]">{labels.stale}</p>}
-                {tripMap && <small>{distanceInputMode === 'one_way' && Number(enteredKm) === Number((tripMap.meters / 1000).toFixed(1)) ? labels.mapEstimate : labels.manual} · {labels.one} {(tripMap.meters / 1000).toFixed(1)} km</small>}
+                {staleRoute && (
+                  <p role="alert" className="text-sm text-[var(--danger)]">
+                    {labels.stale}
+                  </p>
+                )}
+                {tripMap && (
+                  <small>
+                    {distanceInputMode === 'one_way' &&
+                    Number(enteredKm) === Number((tripMap.meters / 1000).toFixed(1))
+                      ? labels.mapEstimate
+                      : labels.manual}{' '}
+                    · {labels.one} {(tripMap.meters / 1000).toFixed(1)} km
+                  </small>
+                )}
                 {/* Distance Entry without Double-Counting */}
                 <div className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-sunken)]/75 p-3.5">
                   {journeyType === 'two_way' ? (
@@ -2586,13 +2745,19 @@ export function BookingFormPage() {
                           type="button"
                           onClick={() => {
                             setFormDirty(true);
-                            if (tripMap && modeKey !== distanceInputMode) setEnteredKm(modeKey === 'total' ? String(distanceCalc.routeKm) : (tripMap.meters / 1000).toFixed(1))
+                            if (tripMap && modeKey !== distanceInputMode)
+                              setEnteredKm(
+                                modeKey === 'total'
+                                  ? String(distanceCalc.routeKm)
+                                  : (tripMap.meters / 1000).toFixed(1),
+                              );
                             setDistanceInputMode(modeKey);
                           }}
-                          className={`min-h-[44px] rounded-xl border px-3 text-xs font-bold transition ${distanceInputMode === modeKey
+                          className={`min-h-[44px] rounded-xl border px-3 text-xs font-bold transition ${
+                            distanceInputMode === modeKey
                               ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)] shadow-xs'
                               : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)]'
-                            }`}
+                          }`}
                         >
                           {modeKey === 'one_way'
                             ? t.bookingV3.fields.distanceModeOneWay
@@ -2619,7 +2784,8 @@ export function BookingFormPage() {
                         onFocus={selectOnZeroFocus}
                         onChange={(e) => {
                           setFormDirty(true);
-                          stale(!e.target.value && staleRoute); setEnteredKm(e.target.value);
+                          stale(!e.target.value && staleRoute);
+                          setEnteredKm(e.target.value);
                         }}
                         className={`${inputClass} tabular-nums`}
                       />
@@ -2706,10 +2872,11 @@ export function BookingFormPage() {
                           setFareType(ft);
                           setRatesCustomized(true);
                         }}
-                        className={`flex min-h-[68px] flex-col justify-center rounded-2xl border px-2 py-2.5 text-center transition sm:p-3 sm:text-left ${active
+                        className={`flex min-h-[68px] flex-col justify-center rounded-2xl border px-2 py-2.5 text-center transition sm:p-3 sm:text-left ${
+                          active
                             ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)] shadow-[var(--shadow-sm)]'
                             : 'border-[var(--border)] bg-[var(--surface-sunken)] text-[var(--text)]'
-                          }`}
+                        }`}
                       >
                         <p className="text-xs leading-tight font-extrabold break-words">
                           {t.bookings.fareTypes[ft]}
@@ -2892,8 +3059,9 @@ export function BookingFormPage() {
                       <Icon
                         name="chevronDown"
                         size={16}
-                        className={`text-[var(--text-muted)] transition-transform duration-150 ${extrasOpen ? 'rotate-180' : ''
-                          }`}
+                        className={`text-[var(--text-muted)] transition-transform duration-150 ${
+                          extrasOpen ? 'rotate-180' : ''
+                        }`}
                       />
                     </button>
 
@@ -2901,7 +3069,10 @@ export function BookingFormPage() {
                       <div className="space-y-3 border-t border-[var(--border)] bg-[var(--surface)] p-3.5">
                         <div className="grid gap-3 sm:grid-cols-3">
                           <div className="space-y-1">
-                            <label htmlFor="ex-toll" className="block text-xs text-[var(--text-muted)]">
+                            <label
+                              htmlFor="ex-toll"
+                              className="block text-xs text-[var(--text-muted)]"
+                            >
                               {t.bookings.tollLabel}
                             </label>
                             <input
@@ -2918,7 +3089,10 @@ export function BookingFormPage() {
                             />
                           </div>
                           <div className="space-y-1">
-                            <label htmlFor="ex-driver" className="block text-xs text-[var(--text-muted)]">
+                            <label
+                              htmlFor="ex-driver"
+                              className="block text-xs text-[var(--text-muted)]"
+                            >
                               {t.bookings.driverChargeLabel}
                             </label>
                             <input
@@ -2935,7 +3109,10 @@ export function BookingFormPage() {
                             />
                           </div>
                           <div className="space-y-1">
-                            <label htmlFor="ex-park" className="block text-xs text-[var(--text-muted)]">
+                            <label
+                              htmlFor="ex-park"
+                              className="block text-xs text-[var(--text-muted)]"
+                            >
                               {t.bookings.parkingLabel}
                             </label>
                             <input
@@ -2952,7 +3129,10 @@ export function BookingFormPage() {
                             />
                           </div>
                           <div className="space-y-1">
-                            <label htmlFor="ex-night" className="block text-xs text-[var(--text-muted)]">
+                            <label
+                              htmlFor="ex-night"
+                              className="block text-xs text-[var(--text-muted)]"
+                            >
                               {t.bookings.nightHaltLabel}
                             </label>
                             <input
@@ -2969,7 +3149,10 @@ export function BookingFormPage() {
                             />
                           </div>
                           <div className="space-y-1">
-                            <label htmlFor="ex-wait" className="block text-xs text-[var(--text-muted)]">
+                            <label
+                              htmlFor="ex-wait"
+                              className="block text-xs text-[var(--text-muted)]"
+                            >
                               {t.bookingV3.fields.waitingCharges}
                             </label>
                             <input
@@ -2986,7 +3169,10 @@ export function BookingFormPage() {
                             />
                           </div>
                           <div className="space-y-1">
-                            <label htmlFor="ex-extrakm" className="block text-xs text-[var(--text-muted)]">
+                            <label
+                              htmlFor="ex-extrakm"
+                              className="block text-xs text-[var(--text-muted)]"
+                            >
                               {t.bookingV3.fields.extraKmCharges}
                             </label>
                             <input
@@ -3006,7 +3192,10 @@ export function BookingFormPage() {
 
                         <div className="grid gap-3 sm:grid-cols-2">
                           <div className="space-y-1">
-                            <label htmlFor="ex-other-name" className="block text-xs text-[var(--text-muted)]">
+                            <label
+                              htmlFor="ex-other-name"
+                              className="block text-xs text-[var(--text-muted)]"
+                            >
                               {t.bookings.otherChargeNameLabel}
                             </label>
                             <input
@@ -3022,7 +3211,10 @@ export function BookingFormPage() {
                             />
                           </div>
                           <div className="space-y-1">
-                            <label htmlFor="ex-other-amt" className="block text-xs text-[var(--text-muted)]">
+                            <label
+                              htmlFor="ex-other-amt"
+                              className="block text-xs text-[var(--text-muted)]"
+                            >
                               {t.bookings.otherChargeAmountLabel}
                             </label>
                             <input
@@ -3062,8 +3254,9 @@ export function BookingFormPage() {
                       <Icon
                         name="chevronDown"
                         size={16}
-                        className={`text-[var(--text-muted)] transition-transform duration-150 ${discountOpen ? 'rotate-180' : ''
-                          }`}
+                        className={`text-[var(--text-muted)] transition-transform duration-150 ${
+                          discountOpen ? 'rotate-180' : ''
+                        }`}
                       />
                     </button>
 
@@ -3078,10 +3271,11 @@ export function BookingFormPage() {
                                 setFormDirty(true);
                                 setDiscountType(dt);
                               }}
-                              className={`min-h-[44px] flex-1 rounded-xl border px-2 text-xs font-bold transition ${discountType === dt
+                              className={`min-h-[44px] flex-1 rounded-xl border px-2 text-xs font-bold transition ${
+                                discountType === dt
                                   ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)] shadow-xs'
                                   : 'border-[var(--border)] bg-[var(--surface-sunken)] text-[var(--text)]'
-                                }`}
+                              }`}
                             >
                               {dt === 'fixed'
                                 ? t.bookingV3.fields.discountTypeFixed
@@ -3116,10 +3310,11 @@ export function BookingFormPage() {
                       <span className="flex items-center gap-2">
                         <span>{t.bookingV3.wizard.gstToggle}</span>
                         <span
-                          className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${gstEnabled
+                          className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
+                            gstEnabled
                               ? 'bg-[var(--accent-soft)] text-[var(--text)]'
                               : 'bg-[var(--surface)] text-[var(--text-muted)]'
-                            }`}
+                          }`}
                         >
                           {gstEnabled
                             ? `${numOrZero(gstRate)}% · ${gstType === 'igst' ? 'IGST' : 'CGST+SGST'}`
@@ -3129,8 +3324,9 @@ export function BookingFormPage() {
                       <Icon
                         name="chevronDown"
                         size={16}
-                        className={`text-[var(--text-muted)] transition-transform duration-150 ${gstOpen ? 'rotate-180' : ''
-                          }`}
+                        className={`text-[var(--text-muted)] transition-transform duration-150 ${
+                          gstOpen ? 'rotate-180' : ''
+                        }`}
                       />
                     </button>
 
@@ -3162,9 +3358,7 @@ export function BookingFormPage() {
                               }}
                               className={inputClass}
                             >
-                              <option value="cgst_sgst">
-                                {t.bookings.gstTypes.cgst_sgst}
-                              </option>
+                              <option value="cgst_sgst">{t.bookings.gstTypes.cgst_sgst}</option>
                               <option value="igst">{t.bookings.gstTypes.igst}</option>
                             </select>
                             <input
@@ -3305,16 +3499,18 @@ export function BookingFormPage() {
                               setFormDirty(true);
                               setAdvanceOption(opt.id);
                             }}
-                            className={`flex min-h-[58px] w-full items-start gap-3 rounded-2xl border p-3.5 text-left transition ${active
+                            className={`flex min-h-[58px] w-full items-start gap-3 rounded-2xl border p-3.5 text-left transition ${
+                              active
                                 ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)] shadow-[var(--shadow-sm)]'
                                 : 'border-[var(--border)] bg-[var(--surface-sunken)] text-[var(--text)] hover:border-[var(--border-strong)]'
-                              }`}
+                            }`}
                           >
                             <span
-                              className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${active
+                              className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
+                                active
                                   ? 'border-[var(--on-accent)] bg-transparent'
                                   : 'border-[var(--border-strong)] bg-transparent'
-                                }`}
+                              }`}
                             >
                               {active ? (
                                 <span className="h-2.5 w-2.5 rounded-full bg-[var(--on-accent)]" />
@@ -3530,13 +3726,17 @@ export function BookingFormPage() {
                       </dt>
                       <dd className="font-bold text-[var(--text)]">
                         {customerMode === 'existing'
-                          ? selectedCustomer?.name ?? '—'
+                          ? (selectedCustomer?.name ?? '—')
                           : newCustomerName || '—'}
                       </dd>
                     </div>
                   </div>
                   <div className="flex items-start gap-2.5 py-2.5">
-                    <Icon name="calendar" size={16} className="mt-0.5 shrink-0 text-[var(--accent)]" />
+                    <Icon
+                      name="calendar"
+                      size={16}
+                      className="mt-0.5 shrink-0 text-[var(--accent)]"
+                    />
                     <div className="min-w-0 flex-1">
                       <dt className="text-[11px] text-[var(--text-muted)]">
                         {t.bookingV3.fields.bookingDate}
@@ -3547,7 +3747,11 @@ export function BookingFormPage() {
                     </div>
                   </div>
                   <div className="flex items-start gap-2.5 py-2.5">
-                    <Icon name="calendarCheck" size={16} className="mt-0.5 shrink-0 text-[var(--accent)]" />
+                    <Icon
+                      name="calendarCheck"
+                      size={16}
+                      className="mt-0.5 shrink-0 text-[var(--accent)]"
+                    />
                     <div className="min-w-0 flex-1">
                       <dt className="text-[11px] text-[var(--text-muted)]">
                         {t.bookingV3.sections.journeySchedule}
@@ -3571,9 +3775,7 @@ export function BookingFormPage() {
                         {selectedVehicle
                           ? `${selectedVehicle.name} (${selectedVehicle.reg_number})`
                           : '—'}
-                        {additionalVehicleIds.length > 0
-                          ? ` + ${additionalVehicleIds.length}`
-                          : ''}
+                        {additionalVehicleIds.length > 0 ? ` + ${additionalVehicleIds.length}` : ''}
                       </dd>
                     </div>
                   </div>
@@ -3584,8 +3786,8 @@ export function BookingFormPage() {
                         {t.bookingV3.wizard.reviewRoute}
                       </dt>
                       <dd className="font-semibold text-[var(--text)]">
-                        {[pickup, ...viaStops, dropPlace].filter(Boolean).join(' → ')}{' '}
-                        ({distanceCalc.totalChargeableKm} KM)
+                        {[pickup, ...viaStops, dropPlace].filter(Boolean).join(' → ')} (
+                        {distanceCalc.totalChargeableKm} KM)
                       </dd>
                     </div>
                   </div>
@@ -3602,7 +3804,11 @@ export function BookingFormPage() {
                   </div>
                   {advanceOption !== 'none' ? (
                     <div className="flex items-start gap-2.5 py-2.5">
-                      <Icon name="wallet" size={16} className="mt-0.5 shrink-0 text-[var(--accent)]" />
+                      <Icon
+                        name="wallet"
+                        size={16}
+                        className="mt-0.5 shrink-0 text-[var(--accent)]"
+                      />
                       <div className="min-w-0 flex-1">
                         <dt className="text-[11px] text-[var(--text-muted)]">
                           {t.bookingV3.wizard.reviewPaymentMode}
@@ -3676,8 +3882,9 @@ export function BookingFormPage() {
               <Icon
                 name="chevronDown"
                 size={18}
-                className={`shrink-0 text-[var(--text-muted)] transition-transform duration-150 ${mobileSummaryOpen ? 'rotate-180' : ''
-                  }`}
+                className={`shrink-0 text-[var(--text-muted)] transition-transform duration-150 ${
+                  mobileSummaryOpen ? 'rotate-180' : ''
+                }`}
               />
             </button>
 
@@ -3720,9 +3927,7 @@ export function BookingFormPage() {
               >
                 <div>
                   <p className="text-sm font-bold text-[var(--text)]">{c.name}</p>
-                  <p className="font-mono text-xs text-[var(--text-muted)]">
-                    {c.phone ?? '—'}
-                  </p>
+                  <p className="font-mono text-xs text-[var(--text-muted)]">{c.phone ?? '—'}</p>
                 </div>
                 {c.id === customerId ? (
                   <Icon name="checkCircle" size={18} className="text-[var(--success)]" />
@@ -3776,9 +3981,7 @@ export function BookingFormPage() {
         size="sm"
       >
         <div className="space-y-4">
-          <p className="text-sm text-[var(--text-muted)]">
-            {t.bookingV3.actions.recoverDraftBody}
-          </p>
+          <p className="text-sm text-[var(--text-muted)]">{t.bookingV3.actions.recoverDraftBody}</p>
           <div className="flex gap-2">
             <button
               type="button"

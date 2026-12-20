@@ -1,4 +1,5 @@
-import {tripAction} from '../lib/offlineSync';
+import { lifecycle } from '../i18n/translations';
+import { tripAction } from '../lib/offlineSync';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
@@ -10,22 +11,14 @@ import { useAuth } from '../context/AuthContext';
 import { usePreferences } from '../context/PreferencesContext';
 import { useToast } from '../context/ToastContext';
 import { buildBillSnapshot } from '../lib/billSnapshot';
-import {
-  extractIstTimeHHMM,
-  formatTripScheduleSpan,
-  scheduleRangeIso,
-} from '../lib/dateRangeIst';
+import { extractIstTimeHHMM, formatTripScheduleSpan, scheduleRangeIso } from '../lib/dateRangeIst';
 import {
   calculateBookingFinance,
   calculateFare,
   type DiscountType,
   type GstType,
 } from '../lib/fare';
-import {
-  formatDateDDMMYYYY,
-  formatINR,
-  toISTDateInput,
-} from '../lib/format';
+import { formatDateDDMMYYYY, formatINR, toISTDateInput } from '../lib/format';
 import { makeIdempotencyKey } from '../lib/paymentService';
 import { supabase } from '../lib/supabase';
 import type {
@@ -40,14 +33,7 @@ import type {
 const SETTLEMENT_SELECT =
   '*, vehicle:vehicles(id, name, reg_number, color, fuel_type, photo_path), customer:customers(id, name, phone, alternate_phone, address, gstin), payments(*)';
 
-const PAYMENT_MODES: PaymentMode[] = [
-  'cash',
-  'upi',
-  'bank',
-  'card',
-  'cheque',
-  'other',
-];
+const PAYMENT_MODES: PaymentMode[] = ['cash', 'upi', 'bank', 'card', 'cheque', 'other'];
 
 type ExtraLineKey =
   | 'extra_km_charges'
@@ -92,7 +78,8 @@ export function SettlementPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { user, profile } = useAuth();
-  const { t } = usePreferences();
+  const { t, lang } = usePreferences();
+  const words = lifecycle(lang);
   const { showToast } = useToast();
 
   const todayYmd = useMemo(() => toISTDateInput(), []);
@@ -199,7 +186,7 @@ export function SettlementPage() {
       }
 
       setBooking(data);
-      const returnIso = data.actual_return_at || data.end_at;
+      const returnIso = data.actual_return_at || new Date().toISOString();
       setActualReturnDate(returnIso ? toISTDateInput(returnIso) : todayYmd);
       setActualReturnTime(extractIstTimeHHMM(returnIso) || defaultNowTime);
       setJourneyNotes(data.journey_notes ?? '');
@@ -290,14 +277,8 @@ export function SettlementPage() {
     void loadBooking();
   }, [loadBooking]);
 
-  const parsedStartOdo = useMemo(
-    () => (startOdo.trim() ? Number(startOdo) : null),
-    [startOdo],
-  );
-  const parsedEndOdo = useMemo(
-    () => (endOdo.trim() ? Number(endOdo) : null),
-    [endOdo],
-  );
+  const parsedStartOdo = useMemo(() => (startOdo.trim() ? Number(startOdo) : null), [startOdo]);
+  const parsedEndOdo = useMemo(() => (endOdo.trim() ? Number(endOdo) : null), [endOdo]);
 
   const derivedActualDistance = useMemo(() => {
     if (
@@ -351,14 +332,8 @@ export function SettlementPage() {
       free_km: Number(booking.free_km ?? 0),
       fixed_price: Number(booking.fixed_price ?? 0),
       estimated_km: effectiveChargeableKm,
-      start_odo:
-        parsedStartOdo !== null && Number.isFinite(parsedStartOdo)
-          ? parsedStartOdo
-          : null,
-      end_odo:
-        parsedEndOdo !== null && Number.isFinite(parsedEndOdo)
-          ? parsedEndOdo
-          : null,
+      start_odo: parsedStartOdo !== null && Number.isFinite(parsedStartOdo) ? parsedStartOdo : null,
+      end_odo: parsedEndOdo !== null && Number.isFinite(parsedEndOdo) ? parsedEndOdo : null,
       chargeable_distance: effectiveChargeableKm,
       final_approved_fare: cleanFinalOverride,
       extra_km_charges:
@@ -374,16 +349,10 @@ export function SettlementPage() {
         : 0,
       toll: activeExtras.includes('toll') ? Math.max(0, numOrZero(toll)) : 0,
       parking: activeExtras.includes('parking') ? Math.max(0, numOrZero(parking)) : 0,
-      night_halt: activeExtras.includes('night_halt')
-        ? Math.max(0, numOrZero(nightHalt))
-        : 0,
-      other_charge: activeExtras.includes('other_charge')
-        ? Math.max(0, numOrZero(otherCharge))
-        : 0,
+      night_halt: activeExtras.includes('night_halt') ? Math.max(0, numOrZero(nightHalt)) : 0,
+      other_charge: activeExtras.includes('other_charge') ? Math.max(0, numOrZero(otherCharge)) : 0,
       discount_type: discountType,
-      discount_value: activeExtras.includes('discount')
-        ? Math.max(0, numOrZero(discountValue))
-        : 0,
+      discount_value: activeExtras.includes('discount') ? Math.max(0, numOrZero(discountValue)) : 0,
       discount:
         discountType === 'fixed' && activeExtras.includes('discount')
           ? Math.max(0, numOrZero(discountValue))
@@ -450,13 +419,8 @@ export function SettlementPage() {
         fixed_price: Number(booking.fixed_price ?? 0),
         estimated_km: effectiveChargeableKm,
         start_odo:
-          parsedStartOdo !== null && Number.isFinite(parsedStartOdo)
-            ? parsedStartOdo
-            : null,
-        end_odo:
-          parsedEndOdo !== null && Number.isFinite(parsedEndOdo)
-            ? parsedEndOdo
-            : null,
+          parsedStartOdo !== null && Number.isFinite(parsedStartOdo) ? parsedStartOdo : null,
+        end_odo: parsedEndOdo !== null && Number.isFinite(parsedEndOdo) ? parsedEndOdo : null,
         chargeable_distance: effectiveChargeableKm,
         final_approved_fare:
           overrideFinalFare &&
@@ -477,9 +441,7 @@ export function SettlementPage() {
           : 0,
         toll: activeExtras.includes('toll') ? Math.max(0, numOrZero(toll)) : 0,
         parking: activeExtras.includes('parking') ? Math.max(0, numOrZero(parking)) : 0,
-        night_halt: activeExtras.includes('night_halt')
-          ? Math.max(0, numOrZero(nightHalt))
-          : 0,
+        night_halt: activeExtras.includes('night_halt') ? Math.max(0, numOrZero(nightHalt)) : 0,
         other_charge: activeExtras.includes('other_charge')
           ? Math.max(0, numOrZero(otherCharge))
           : 0,
@@ -571,9 +533,7 @@ export function SettlementPage() {
   }
 
   function updatePaymentRow(uid: string, patch: Partial<NewPaymentDraft>) {
-    setNewPayments((prev) =>
-      prev.map((row) => (row.uid === uid ? { ...row, ...patch } : row)),
-    );
+    setNewPayments((prev) => prev.map((row) => (row.uid === uid ? { ...row, ...patch } : row)));
   }
 
   function removePaymentRow(uid: string) {
@@ -609,13 +569,8 @@ export function SettlementPage() {
         fixed_price: Number(booking.fixed_price ?? 0),
         estimated_km: effectiveChargeableKm,
         start_odo:
-          parsedStartOdo !== null && Number.isFinite(parsedStartOdo)
-            ? parsedStartOdo
-            : null,
-        end_odo:
-          parsedEndOdo !== null && Number.isFinite(parsedEndOdo)
-            ? parsedEndOdo
-            : null,
+          parsedStartOdo !== null && Number.isFinite(parsedStartOdo) ? parsedStartOdo : null,
+        end_odo: parsedEndOdo !== null && Number.isFinite(parsedEndOdo) ? parsedEndOdo : null,
         chargeable_distance: effectiveChargeableKm,
         final_approved_fare:
           overrideFinalFare &&
@@ -636,9 +591,7 @@ export function SettlementPage() {
           : 0,
         toll: activeExtras.includes('toll') ? Math.max(0, numOrZero(toll)) : 0,
         parking: activeExtras.includes('parking') ? Math.max(0, numOrZero(parking)) : 0,
-        night_halt: activeExtras.includes('night_halt')
-          ? Math.max(0, numOrZero(nightHalt))
-          : 0,
+        night_halt: activeExtras.includes('night_halt') ? Math.max(0, numOrZero(nightHalt)) : 0,
         other_charge: activeExtras.includes('other_charge')
           ? Math.max(0, numOrZero(otherCharge))
           : 0,
@@ -663,8 +616,7 @@ export function SettlementPage() {
       .filter((r) => r.uid !== uid)
       .reduce((s, r) => s + Math.round(Math.max(0, numOrZero(r.amount)) * 100), 0);
     const remaining =
-      Math.max(0, Math.round(baseFinance.totalOutstanding * 100) - otherRowsPaise) /
-      100;
+      Math.max(0, Math.round(baseFinance.totalOutstanding * 100) - otherRowsPaise) / 100;
     updatePaymentRow(uid, { amount: remaining > 0 ? String(remaining) : '0' });
   }
 
@@ -679,19 +631,13 @@ export function SettlementPage() {
     }
 
     if (
-      (parsedStartOdo !== null &&
-        (!Number.isFinite(parsedStartOdo) || parsedStartOdo < 0)) ||
-      (parsedEndOdo !== null &&
-        (!Number.isFinite(parsedEndOdo) || parsedEndOdo < 0))
+      (parsedStartOdo !== null && (!Number.isFinite(parsedStartOdo) || parsedStartOdo < 0)) ||
+      (parsedEndOdo !== null && (!Number.isFinite(parsedEndOdo) || parsedEndOdo < 0))
     ) {
       setSubmitError(t.bookings.validation.nonNegativeNumber);
       return;
     }
-    if (
-      parsedStartOdo !== null &&
-      parsedEndOdo !== null &&
-      parsedEndOdo < parsedStartOdo
-    ) {
+    if (parsedStartOdo !== null && parsedEndOdo !== null && parsedEndOdo < parsedStartOdo) {
       setSubmitError(t.bookings.validation.endOdoLessThanStart);
       return;
     }
@@ -726,6 +672,16 @@ export function SettlementPage() {
       journeyTime: actualReturnTime || defaultNowTime,
     });
 
+    if (
+      !booking.actual_start_at ||
+      !actualReturnDate ||
+      !actualReturnTime ||
+      Date.parse(actualReturnRange.startIso) < Date.parse(booking.actual_start_at) ||
+      Date.parse(actualReturnRange.startIso) > Date.now()
+    ) {
+      setSubmitError(words.time);
+      return;
+    }
     const validNewPayments = newPayments
       .map((row) => ({
         amount: Math.round(numOrZero(row.amount) * 100) / 100,
@@ -740,13 +696,10 @@ export function SettlementPage() {
       }))
       .filter((r) => r.amount > 0);
 
-    const roundedStartOdo =
-      parsedStartOdo !== null ? Math.round(parsedStartOdo * 10) / 10 : null;
-    const roundedEndOdo =
-      parsedEndOdo !== null ? Math.round(parsedEndOdo * 10) / 10 : null;
+    const roundedStartOdo = parsedStartOdo !== null ? Math.round(parsedStartOdo * 10) / 10 : null;
+    const roundedEndOdo = parsedEndOdo !== null ? Math.round(parsedEndOdo * 10) / 10 : null;
     const roundedActualDist = Math.round(Math.max(0, derivedActualDistance) * 10) / 10;
-    const roundedChargeableKm =
-      Math.round(Math.max(0, effectiveChargeableKm) * 10) / 10;
+    const roundedChargeableKm = Math.round(Math.max(0, effectiveChargeableKm) * 10) / 10;
     const roundedExtraKm = Math.round(Math.max(0, numOrZero(extraKmInput)) * 10) / 10;
 
     const cleanExtraKmCharges =
@@ -772,8 +725,7 @@ export function SettlementPage() {
     const cleanOther = activeExtras.includes('other_charge')
       ? Math.round(Math.max(0, numOrZero(otherCharge)) * 100) / 100
       : 0;
-    const cleanOtherName =
-      cleanOther > 0 && otherChargeName.trim() ? otherChargeName.trim() : null;
+    const cleanOtherName = cleanOther > 0 && otherChargeName.trim() ? otherChargeName.trim() : null;
     const cleanDiscountVal = activeExtras.includes('discount')
       ? Math.round(Math.max(0, numOrZero(discountValue)) * 100) / 100
       : 0;
@@ -784,7 +736,7 @@ export function SettlementPage() {
       !(booking.fare_type === 'fixed' && !approveFixedExtra) &&
       finalFareOverrideInput.trim() !== ''
         ? Math.round(Math.max(0, numOrZero(finalFareOverrideInput)) * 100) / 100
-        : null;
+        : liveFare.fare;
 
     const cleanGstRate = gstEnabled ? Math.max(0, gstRate) : 0;
 
@@ -818,8 +770,7 @@ export function SettlementPage() {
       gst_enabled: gstEnabled,
       gst_rate: cleanGstRate,
       gst_type: gstType,
-      booking_vehicles:
-        bookingVehicles.length > 0 ? bookingVehicles : booking.booking_vehicles,
+      booking_vehicles: bookingVehicles.length > 0 ? bookingVehicles : booking.booking_vehicles,
     };
 
     const { snapshot, total } = buildBillSnapshot({
@@ -829,52 +780,66 @@ export function SettlementPage() {
       invoiceKind: 'final',
     });
 
+    if (!window.confirm(words.approve + ' ' + formatINR(total))) return;
     setSavingAction(createBill ? 'bill' : 'later');
     try {
-      const queued=await tripAction({bookingId:booking.id,action:'settle',data:{
-          actor: user.email ?? user.id,
-          fare_type: booking.fare_type,
-          rate: Number(booking.rate ?? 0),
-          base_price: Number(booking.base_price ?? 0),
-          free_km: Number(booking.free_km ?? 0),
-          fixed_price: Number(booking.fixed_price ?? 0),
-          estimated_km: settledBookingForSnapshot.estimated_km,
-          actual_return_at: actualReturnRange.startIso,
-          actual_distance: roundedActualDist,
-          chargeable_distance: roundedChargeableKm,
-          extra_km: roundedExtraKm,
-          extra_km_charges: cleanExtraKmCharges,
-          waiting_charges: cleanWaiting,
-          start_odo: roundedStartOdo,
-          end_odo: roundedEndOdo,
-          driver_charge: cleanDriver,
-          toll: cleanToll,
-          parking: cleanParking,
-          night_halt: cleanNight,
-          other_charge_name: cleanOtherName,
-          other_charge: cleanOther,
-          discount_type: discountType,
-          discount_value: cleanDiscountVal,
-          discount: cleanDiscountAmount,
-          final_approved_fare: cleanFinalFare,
-          fare_change_reason: fareChangeReason.trim() || null,
-          payment_due_date: paymentDueDate || null,
-          journey_notes: journeyNotes.trim() || null,
-          gst_enabled: gstEnabled,
-          gst_rate: cleanGstRate,
-          gst_type: gstType,
-          advance_adjustments: existingPayments.map((p) => ({
-            id: p.id,
-            adjusts_bill: p.adjusts_bill !== false,
-          })),
-          new_payments: validNewPayments,
-          create_bill: createBill,
-          bill_snapshot: createBill ? snapshot : null,
-          bill_total: createBill ? total : null,
-        }},makeIdempotencyKey('settlement'),booking.pickup)
-      if(queued){showToast({message:t.bookingV3.sync.offlineNotice});navigate('/bookings');return}
+      const queued = await tripAction(
+        {
+          bookingId: booking.id,
+          version: booking.updated_at,
+          action: 'settle',
+          data: {
+            actor: user.email ?? user.id,
+            fare_type: booking.fare_type,
+            rate: Number(booking.rate ?? 0),
+            base_price: Number(booking.base_price ?? 0),
+            free_km: Number(booking.free_km ?? 0),
+            fixed_price: Number(booking.fixed_price ?? 0),
+            estimated_km: settledBookingForSnapshot.estimated_km,
+            actual_return_at: actualReturnRange.startIso,
+            actual_distance: roundedActualDist,
+            chargeable_distance: roundedChargeableKm,
+            extra_km: roundedExtraKm,
+            extra_km_charges: cleanExtraKmCharges,
+            waiting_charges: cleanWaiting,
+            start_odo: roundedStartOdo,
+            end_odo: roundedEndOdo,
+            driver_charge: cleanDriver,
+            toll: cleanToll,
+            parking: cleanParking,
+            night_halt: cleanNight,
+            other_charge_name: cleanOtherName,
+            other_charge: cleanOther,
+            discount_type: discountType,
+            discount_value: cleanDiscountVal,
+            discount: cleanDiscountAmount,
+            final_approved_fare: cleanFinalFare,
+            fare_change_reason: fareChangeReason.trim() || null,
+            payment_due_date: paymentDueDate || null,
+            journey_notes: journeyNotes.trim() || null,
+            gst_enabled: gstEnabled,
+            gst_rate: cleanGstRate,
+            gst_type: gstType,
+            advance_adjustments: existingPayments.map((p) => ({
+              id: p.id,
+              adjusts_bill: p.adjusts_bill !== false,
+            })),
+            new_payments: validNewPayments,
+            create_bill: createBill,
+            bill_snapshot: createBill ? snapshot : null,
+            bill_total: createBill ? total : null,
+          },
+        },
+        makeIdempotencyKey('settlement'),
+        booking.pickup,
+      );
+      if (queued) {
+        showToast({ message: t.bookingV3.sync.offlineNotice });
+        navigate('/bookings');
+        return;
+      }
       if (createBill) {
-        showToast({ message: t.settlement.saveAndCreateBillButton });
+        showToast({ message: words.draft });
         navigate(`/bookings/${booking.id}/bill`, { replace: true });
       } else {
         showToast({ message: t.settlement.saveCompletedLaterButton });
@@ -909,11 +874,7 @@ export function SettlementPage() {
   }
   if (!booking || !liveFare || !combinedFinance) {
     return (
-      <Page
-        title={t.settlement.title}
-        backTo="/bookings"
-        backLabel={t.bookings.backToBookings}
-      >
+      <Page title={t.settlement.title} backTo="/bookings" backLabel={t.bookings.backToBookings}>
         <EmptyState
           icon={<BookingsIcon className="h-7 w-7" />}
           title={t.bookings.detail.notFoundTitle}
@@ -923,6 +884,16 @@ export function SettlementPage() {
     );
   }
 
+  if (
+    booking.status !== 'ongoing' ||
+    booking.journey_status !== 'in_progress' ||
+    !booking.actual_start_at
+  )
+    return (
+      <Page backTo={'/bookings/' + booking.id}>
+        <p role="alert">{words.start}</p>
+      </Page>
+    );
   const extraOptions: Array<{ key: ExtraLineKey; label: string }> = [
     { key: 'extra_km_charges', label: t.bookingV3.fields.extraKmCharges },
     { key: 'waiting_charges', label: t.bookingV3.fields.waitingCharges },
@@ -937,14 +908,10 @@ export function SettlementPage() {
   const availableExtraChips = extraOptions.filter(
     (opt) =>
       !activeExtras.includes(opt.key) &&
-      !(
-        fixedExtrasLocked &&
-        (opt.key === 'extra_km_charges' || opt.key === 'waiting_charges')
-      ),
+      !(fixedExtrasLocked && (opt.key === 'extra_km_charges' || opt.key === 'waiting_charges')),
   );
 
-  const paymentStatusLabel =
-    t.bookingV3.statuses.payment[combinedFinance.paymentStatus];
+  const paymentStatusLabel = t.bookingV3.statuses.payment[combinedFinance.paymentStatus];
 
   const settlementStickyBar = (
     <StickyActionBar>
@@ -985,9 +952,7 @@ export function SettlementPage() {
           disabled={savingAction !== null}
           className="inline-flex min-h-[var(--btn-height)] flex-1 items-center justify-center rounded-xl bg-[var(--accent)] px-4 text-sm font-bold text-[var(--on-accent)] transition-transform active:scale-[0.98] hover:bg-[var(--accent-hover)] disabled:opacity-60 sm:flex-none"
         >
-          {savingAction === 'bill'
-            ? t.settlement.savingSettlement
-            : t.settlement.saveAndCreateBillButton}
+          {savingAction === 'bill' ? t.settlement.savingSettlement : words.draft}
         </button>
       </div>
     </StickyActionBar>
@@ -1009,9 +974,7 @@ export function SettlementPage() {
         <div className="flex flex-wrap items-center gap-4 text-xs tabular-nums">
           <div>
             <span className="opacity-75">{t.bookings.totalLabel}: </span>
-            <strong className="text-sm">
-              {formatINR(combinedFinance.grandTotalPayable)}
-            </strong>
+            <strong className="text-sm">{formatINR(combinedFinance.grandTotalPayable)}</strong>
           </div>
           {combinedFinance.separateBookingFee > 0 ? (
             <div>
@@ -1062,9 +1025,7 @@ export function SettlementPage() {
         {/* 1. Booking Summary & Actual Return */}
         <section className={cardClass}>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-bold text-[var(--text)]">
-              {t.settlement.summaryTitle}
-            </h2>
+            <h2 className="text-sm font-bold text-[var(--text)]">{t.settlement.summaryTitle}</h2>
             {booking.booking_number ? (
               <span className="rounded-full bg-[var(--surface-sunken)] px-2.5 py-0.5 font-mono text-xs font-semibold text-[var(--text)]">
                 {booking.booking_number}
@@ -1074,9 +1035,7 @@ export function SettlementPage() {
 
           <div className="grid gap-3 rounded-xl bg-[var(--surface-sunken)] p-3.5 text-sm sm:grid-cols-2">
             <div>
-              <p className="font-bold text-[var(--text)]">
-                {booking.customer?.name ?? '—'}
-              </p>
+              <p className="font-bold text-[var(--text)]">{booking.customer?.name ?? '—'}</p>
               {booking.customer?.phone ? (
                 <p className="font-mono text-xs text-[var(--text-muted)]">
                   {booking.customer.phone}
@@ -1203,14 +1162,10 @@ export function SettlementPage() {
                 min={0}
                 step="0.1"
                 disabled={
-                  parsedStartOdo !== null &&
-                  parsedEndOdo !== null &&
-                  parsedEndOdo >= parsedStartOdo
+                  parsedStartOdo !== null && parsedEndOdo !== null && parsedEndOdo >= parsedStartOdo
                 }
                 value={
-                  parsedStartOdo !== null &&
-                  parsedEndOdo !== null &&
-                  parsedEndOdo >= parsedStartOdo
+                  parsedStartOdo !== null && parsedEndOdo !== null && parsedEndOdo >= parsedStartOdo
                     ? String(derivedActualDistance)
                     : actualDistanceInput
                 }
@@ -1228,9 +1183,7 @@ export function SettlementPage() {
           {booking.fare_type === 'fixed' ? (
             <div className="space-y-3 rounded-xl bg-[var(--surface-sunken)] p-3.5 text-sm">
               <div className="flex items-center justify-between">
-                <span className="font-medium text-[var(--text)]">
-                  {t.bookings.fixedPriceLabel}
-                </span>
+                <span className="font-medium text-[var(--text)]">{t.bookings.fixedPriceLabel}</span>
                 <span className="text-base font-bold text-[var(--text)] tabular-nums">
                   {formatINR(Number(booking.fixed_price ?? 0))}
                 </span>
@@ -1250,9 +1203,7 @@ export function SettlementPage() {
               <div className="rounded-xl bg-[var(--surface-sunken)] p-3 text-xs text-[var(--text-muted)]">
                 {booking.fare_type === 'base_km'
                   ? `${t.bookings.basePriceLabel}: ${formatINR(Number(booking.base_price ?? 0))}${
-                      Number(booking.free_km ?? 0) > 0
-                        ? ` (${booking.free_km} free km)`
-                        : ''
+                      Number(booking.free_km ?? 0) > 0 ? ` (${booking.free_km} free km)` : ''
                     } + ${formatINR(Number(booking.rate ?? 0))}/km`
                   : `${t.bookings.rateLabel}: ${formatINR(Number(booking.rate ?? 0))}/km`}
               </div>
@@ -1381,8 +1332,18 @@ export function SettlementPage() {
             <div className="space-y-3 pt-1">
               {(
                 [
-                  ['extra_km_charges', t.bookingV3.fields.extraKmCharges, extraKmCharges, setExtraKmCharges],
-                  ['waiting_charges', t.bookingV3.fields.waitingCharges, waitingCharges, setWaitingCharges],
+                  [
+                    'extra_km_charges',
+                    t.bookingV3.fields.extraKmCharges,
+                    extraKmCharges,
+                    setExtraKmCharges,
+                  ],
+                  [
+                    'waiting_charges',
+                    t.bookingV3.fields.waitingCharges,
+                    waitingCharges,
+                    setWaitingCharges,
+                  ],
                   ['toll', t.bookings.tollLabel, toll, setToll],
                   ['parking', t.bookings.parkingLabel, parking, setParking],
                   ['night_halt', t.bookings.nightHaltLabel, nightHalt, setNightHalt],
@@ -1392,9 +1353,7 @@ export function SettlementPage() {
                 activeExtras.includes(key) ? (
                   <div key={key} className="flex items-end gap-2">
                     <div className="flex-1 space-y-1">
-                      <label className="block text-xs text-[var(--text-muted)]">
-                        {label}
-                      </label>
+                      <label className="block text-xs text-[var(--text-muted)]">{label}</label>
                       <input
                         type="number"
                         min={0}
@@ -1510,9 +1469,7 @@ export function SettlementPage() {
         {/* 4. GST (preserves booking snapshot with optional manual toggle) */}
         <section className={cardClass}>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-bold text-[var(--text)]">
-              {t.settlement.gstSectionTitle}
-            </h2>
+            <h2 className="text-sm font-bold text-[var(--text)]">{t.settlement.gstSectionTitle}</h2>
             <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-xs font-semibold text-[var(--text)]">
               <input
                 type="checkbox"
@@ -1535,10 +1492,7 @@ export function SettlementPage() {
                 </p>
               </div>
               <div className="space-y-1">
-                <label
-                  htmlFor="s-gst-rate"
-                  className="block text-xs text-[var(--text-muted)]"
-                >
+                <label htmlFor="s-gst-rate" className="block text-xs text-[var(--text-muted)]">
                   {t.bookings.gstRateLabel}
                 </label>
                 <input
@@ -1553,10 +1507,7 @@ export function SettlementPage() {
                 />
               </div>
               <div className="space-y-1">
-                <label
-                  htmlFor="s-gst-type"
-                  className="block text-xs text-[var(--text-muted)]"
-                >
+                <label htmlFor="s-gst-type" className="block text-xs text-[var(--text-muted)]">
                   {t.bookings.gstTypeLabel}
                 </label>
                 <select
@@ -1571,9 +1522,7 @@ export function SettlementPage() {
               </div>
             </div>
           ) : (
-            <p className="text-xs text-[var(--text-muted)]">
-              {t.settlement.gstProfileOffNote}
-            </p>
+            <p className="text-xs text-[var(--text-muted)]">{t.settlement.gstProfileOffNote}</p>
           )}
         </section>
 
@@ -1585,12 +1534,9 @@ export function SettlementPage() {
 
           {existingPayments.length === 0 && combinedFinance.separateBookingFee <= 0 ? (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--surface-sunken)] p-3.5 text-sm">
-              <span className="text-[var(--text-muted)]">
-                {t.settlement.noAdvanceText}
-              </span>
+              <span className="text-[var(--text-muted)]">{t.settlement.noAdvanceText}</span>
               <span className="font-bold text-[var(--text)] tabular-nums">
-                {t.settlement.amountPayableLabel}:{' '}
-                {formatINR(combinedFinance.totalOutstanding)}
+                {t.settlement.amountPayableLabel}: {formatINR(combinedFinance.totalOutstanding)}
               </span>
             </div>
           ) : (
@@ -1651,17 +1597,10 @@ export function SettlementPage() {
               })}
 
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--surface-sunken)] px-3.5 py-2.5 text-xs">
-                <span className="text-[var(--text-muted)]">
-                  {t.settlement.toggleAdjustHelp}
-                </span>
+                <span className="text-[var(--text-muted)]">{t.settlement.toggleAdjustHelp}</span>
                 <span className="font-bold text-[var(--accent)] tabular-nums">
                   {t.settlement.amountPayableLabel}:{' '}
-                  {formatINR(
-                    Math.max(
-                      0,
-                      combinedFinance.totalOutstanding + receivedNowTotal,
-                    ),
-                  )}
+                  {formatINR(Math.max(0, combinedFinance.totalOutstanding + receivedNowTotal))}
                 </span>
               </div>
             </div>
@@ -1701,9 +1640,7 @@ export function SettlementPage() {
                         step="0.01"
                         placeholder="0"
                         value={row.amount}
-                        onChange={(e) =>
-                          updatePaymentRow(row.uid, { amount: e.target.value })
-                        }
+                        onChange={(e) => updatePaymentRow(row.uid, { amount: e.target.value })}
                         className={inputClass}
                       />
                       <button
@@ -1723,9 +1660,7 @@ export function SettlementPage() {
                     <input
                       type="date"
                       value={row.paid_on}
-                      onChange={(e) =>
-                        updatePaymentRow(row.uid, { paid_on: e.target.value })
-                      }
+                      onChange={(e) => updatePaymentRow(row.uid, { paid_on: e.target.value })}
                       className={inputClass}
                     />
                   </div>
@@ -1748,13 +1683,7 @@ export function SettlementPage() {
                         }`}
                       >
                         <Icon
-                          name={
-                            m === 'cash'
-                              ? 'rupee'
-                              : m === 'upi'
-                                ? 'sparkles'
-                                : 'wallet'
-                          }
+                          name={m === 'cash' ? 'rupee' : m === 'upi' ? 'sparkles' : 'wallet'}
                           size={16}
                         />
                         <span>{t.bookings.paymentModes[m]}</span>
@@ -1775,8 +1704,7 @@ export function SettlementPage() {
                         const alloc = e.target.value as PaymentAllocation;
                         updatePaymentRow(row.uid, {
                           allocation: alloc,
-                          category:
-                            alloc === 'booking_fee' ? 'booking_fee' : 'completion',
+                          category: alloc === 'booking_fee' ? 'booking_fee' : 'completion',
                         });
                       }}
                       className={inputClass}
@@ -1795,9 +1723,7 @@ export function SettlementPage() {
                     <input
                       type="text"
                       value={row.reference}
-                      onChange={(e) =>
-                        updatePaymentRow(row.uid, { reference: e.target.value })
-                      }
+                      onChange={(e) => updatePaymentRow(row.uid, { reference: e.target.value })}
                       placeholder={t.bookings.paymentRefPlaceholder}
                       className={inputClass}
                     />
@@ -1812,9 +1738,7 @@ export function SettlementPage() {
                     <input
                       type="text"
                       value={row.note}
-                      onChange={(e) =>
-                        updatePaymentRow(row.uid, { note: e.target.value })
-                      }
+                      onChange={(e) => updatePaymentRow(row.uid, { note: e.target.value })}
                       placeholder={t.bookings.detail.paymentNotePlaceholder}
                       className={inputClass}
                     />
@@ -1833,10 +1757,7 @@ export function SettlementPage() {
 
           <div className="grid gap-3 pt-1 sm:grid-cols-2">
             <div className="space-y-1">
-              <label
-                htmlFor="s-due-date"
-                className="block text-xs text-[var(--text-muted)]"
-              >
+              <label htmlFor="s-due-date" className="block text-xs text-[var(--text-muted)]">
                 {t.bookingV3.fields.paymentDueDate}
               </label>
               <input
@@ -1848,10 +1769,7 @@ export function SettlementPage() {
               />
             </div>
             <div className="space-y-1">
-              <label
-                htmlFor="s-journey-notes"
-                className="block text-xs text-[var(--text-muted)]"
-              >
+              <label htmlFor="s-journey-notes" className="block text-xs text-[var(--text-muted)]">
                 {t.bookingV3.fields.journeyNotes}
               </label>
               <input
@@ -1869,9 +1787,7 @@ export function SettlementPage() {
         {/* 7. Settlement Totals Breakdown */}
         <section className="space-y-3 rounded-[var(--card-radius)] border border-[var(--accent)]/60 bg-[var(--primary)] p-[var(--card-padding)] text-[var(--on-primary)] shadow-[var(--shadow-sm)]">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-bold text-[var(--accent)]">
-              {t.bookings.liveTotalTitle}
-            </h2>
+            <h2 className="text-sm font-bold text-[var(--accent)]">{t.bookings.liveTotalTitle}</h2>
             <span className="rounded-full bg-[var(--accent)] px-3 py-0.5 text-xs font-bold text-[var(--on-accent)]">
               {paymentStatusLabel}
             </span>
@@ -1884,15 +1800,11 @@ export function SettlementPage() {
             </div>
             <div>
               <p className="opacity-75">{t.bookings.advanceSummaryLabel}</p>
-              <p className="font-semibold">
-                {formatINR(combinedFinance.adjustableFarePayments)}
-              </p>
+              <p className="font-semibold">{formatINR(combinedFinance.adjustableFarePayments)}</p>
             </div>
             <div>
               <p className="opacity-75">{t.settlement.receivedNowLabel}</p>
-              <p className="font-semibold text-emerald-300">
-                {formatINR(receivedNowTotal)}
-              </p>
+              <p className="font-semibold text-emerald-300">{formatINR(receivedNowTotal)}</p>
             </div>
             <div>
               <p className="text-[var(--accent)]">

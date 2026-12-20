@@ -1,13 +1,5 @@
-import { buildPublicReceiptUrl } from './billLinks';
-import { buildBillSnapshot } from './billSnapshot';
-import { toISTDateInput } from './format';
 import { supabase } from './supabase';
-import type {
-  AuditLogRecord,
-  BillRecord,
-  BookingWithRelations,
-  Profile,
-} from '../types/database';
+import type { AuditLogRecord } from '../types/database';
 
 /**
  * Checks whether a Postgres / PostgREST error indicates missing v3 columns or tables
@@ -112,9 +104,7 @@ export async function logAuditEntrySafe(params: {
   }
 }
 
-export async function fetchBookingAuditLogsSafe(
-  bookingId: string,
-): Promise<AuditLogRecord[]> {
+export async function fetchBookingAuditLogsSafe(bookingId: string): Promise<AuditLogRecord[]> {
   if (!supabase) return [];
   const { data, error } = await supabase
     .from('audit_logs')
@@ -124,64 +114,3 @@ export async function fetchBookingAuditLogsSafe(
   if (error || !data) return [];
   return data as AuditLogRecord[];
 }
-
-/**
- * Ensures an unauthenticated customer-facing public receipt link exists for a confirmed booking,
- * reusing an existing bill/token when available or creating the draft receipt safely via RPC.
- */
-export async function ensureBookingPublicReceiptUrl(params: {
-  booking: BookingWithRelations;
-  profile: Profile | null;
-  actor: string;
-  existingBill?: Pick<BillRecord, 'id' | 'public_token' | 'link_revoked' | 'link_expires_at'> | null;
-}): Promise<string | null> {
-  if(params.existingBill?.link_revoked|| (params.existingBill?.link_expires_at && Date.parse(params.existingBill.link_expires_at)<=Date.now()))return null;
-  if (params.existingBill?.id && params.existingBill.public_token) {
-    return buildPublicReceiptUrl(
-      params.existingBill.id,
-      params.existingBill.public_token,
-      undefined,
-      true,
-    );
-  }
-  if (!supabase || !params.booking.id) return null;
-
-  try {
-    const built = buildBillSnapshot({
-      booking: params.booking,
-      profile: params.profile,
-      invoiceKind: 'final',
-    });
-    const billDate = toISTDateInput(
-      params.booking.booking_date ?? params.booking.created_at ?? new Date(),
-    );
-
-    let res = await supabase.rpc('get_or_create_bill_for_booking', {
-      p_booking: params.booking.id,
-      p_snapshot: built.snapshot,
-      p_total: built.total,
-      p_bill_date: billDate,
-      p_actor: params.actor,
-      p_invoice_kind: 'final',
-    });
-
-    if (res.error && isMissingSchemaError(res.error)) {
-      res = await supabase.rpc('get_or_create_bill_for_booking', {
-        p_booking: params.booking.id,
-        p_snapshot: built.snapshot,
-        p_total: built.total,
-        p_bill_date: billDate,
-        p_actor: params.actor,
-      });
-    }
-
-    if (res.error || !res.data) return null;
-    const row = res.data as Partial<Pick<BillRecord, 'id' | 'public_token' | 'link_revoked' | 'link_expires_at'>>;
-    if (!row.id || !row.public_token || row.link_revoked || !row.link_expires_at || Date.parse(row.link_expires_at)<=Date.now()) return null;
-
-    return buildPublicReceiptUrl(row.id, row.public_token, undefined, true);
-  } catch {
-    return null;
-  }
-}
-

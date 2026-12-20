@@ -66,8 +66,12 @@ export function resolveInvoiceStatus(
 )                        {
   if (!bills || bills.length === 0) return 'not_generated';
   const finalBill =
-    bills.find((b) => (b.invoice_kind ?? 'final') === 'final' && b.status !== 'replaced') ??
-    bills.find((b) => b.status !== 'replaced');
+    bills.find(
+      (b) =>
+        (b.invoice_kind ?? 'final') === 'final' &&
+        b.status !== 'replaced' &&
+        b.status !== 'cancelled',
+    ) ?? bills.find((b) => b.status !== 'replaced');
   if (!finalBill) return 'not_generated';
   if (finalBill.status === 'adjusted') return 'adjusted';
   if (finalBill.status === 'finalized') return 'finalized';

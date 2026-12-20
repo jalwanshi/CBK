@@ -56,3 +56,10 @@ assert.ok(
   allowed('https://web.push.apple.com/x') && !allowed('https://fcm.googleapis.com.fake.test/x'),
 );
 console.log('Push timing, privacy, cancellation, balances and documents passed');
+
+assert.equal(
+  events(d, [{ ...late, status: 'confirmed', journey_status: 'not_started' }], [], now, true).some(
+    (item) => item.event === 'payments',
+  ),
+  false,
+);

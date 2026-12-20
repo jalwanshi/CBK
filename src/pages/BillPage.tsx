@@ -1,4 +1,5 @@
-import {separateInvoiceTotal} from '../lib/fare';
+import { lifecycle } from '../i18n/translations';
+import { separateInvoiceTotal } from '../lib/fare';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import QRCode from 'qrcode';
@@ -49,8 +50,7 @@ import type {
   Vehicle,
 } from '../types/database';
 
-const BILL_BOOKING_SELECT =
-  '*, vehicle:vehicles(*), customer:customers(*), payments(*)';
+const BILL_BOOKING_SELECT = '*, vehicle:vehicles(*), customer:customers(*), payments(*)';
 
 export function BillPage() {
   const { id: bookingParamId, billId: billParamId } = useParams<{
@@ -63,7 +63,8 @@ export function BillPage() {
 
   const navigate = useNavigate();
   const { user, profile } = useAuth();
-  const { t } = usePreferences();
+  const { t, lang } = usePreferences();
+  const words = lifecycle(lang);
   const { showToast } = useToast();
 
   const todayYmd = useMemo(() => toISTDateInput(), []);
@@ -76,9 +77,7 @@ export function BillPage() {
         Partial<Pick<Vehicle, 'fuel_type' | 'photo_path'>>
     >
   >([]);
-  const [separateBookingFeeBillNo, setSeparateBookingFeeBillNo] = useState<string | null>(
-    null,
-  );
+  const [separateBookingFeeBillNo, setSeparateBookingFeeBillNo] = useState<string | null>(null);
   const [adjustments, setAdjustments] = useState<InvoiceAdjustmentRecord[]>([]);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -118,24 +117,23 @@ export function BillPage() {
       if (!supabase || !user) {
         throw new Error('Not authenticated');
       }
-      if(!navigator.onLine){
-       const cached=await supabase.from('bills').select('*').eq('booking_id',bookingData.id)
-       const saved=(cached.data as BillRecord[]|null)?.find(b=>b.invoice_kind===kind && b.status!=='replaced')
-       if(!saved)throw new Error('Open the booking online to cache its bill first.')
-       return saved
+      if (!navigator.onLine) {
+        const cached = await supabase.from('bills').select('*').eq('booking_id', bookingData.id);
+        const saved = (cached.data as BillRecord[] | null)?.find(
+          (b) => b.invoice_kind === kind && b.status !== 'replaced',
+        );
+        if (!saved) throw new Error('Open the booking online to cache its bill first.');
+        return saved;
       }
       const actor = user.email ?? user.id;
-      const { data, error: rpcErr } = await supabase.rpc(
-        'get_or_create_bill_for_booking',
-        {
-          p_booking: bookingData.id,
-          p_snapshot: snapshotObj.snapshot,
-          p_total: snapshotObj.total,
-          p_bill_date: billDate,
-          p_actor: actor,
-          p_invoice_kind: kind,
-        },
-      );
+      const { data, error: rpcErr } = await supabase.rpc('get_or_create_bill_for_booking', {
+        p_booking: bookingData.id,
+        p_snapshot: snapshotObj.snapshot,
+        p_total: snapshotObj.total,
+        p_bill_date: billDate,
+        p_actor: actor,
+        p_invoice_kind: kind,
+      });
       if (!rpcErr && data) return data as BillRecord;
 
       if (rpcErr && isMissingSchemaError(rpcErr)) {
@@ -202,6 +200,17 @@ export function BillPage() {
         return;
       }
 
+      if (
+        (!loadedBill || loadedBill.status === 'draft') &&
+        (bookingData.status !== 'completed' ||
+          bookingData.journey_status !== 'completed' ||
+          !bookingData.actual_start_at ||
+          !bookingData.actual_return_at ||
+          bookingData.final_approved_fare == null)
+      ) {
+        setError(lifecycle(lang).end);
+        return;
+      }
       // Safely fetch assigned vehicles & separate booking fee bill reference & invoice adjustments
       let vehiclesList: Array<
         Pick<Vehicle, 'id' | 'name' | 'reg_number' | 'color'> &
@@ -247,12 +256,7 @@ export function BillPage() {
           profile,
           invoiceKind: effectiveKind,
         });
-        loadedBill = await getOrCreateBillSafe(
-          bookingData,
-          built,
-          todayYmd,
-          effectiveKind,
-        );
+        loadedBill = await getOrCreateBillSafe(bookingData, built, todayYmd, effectiveKind);
       } else if (loadedBill.status === 'draft') {
         const built = buildBillSnapshot({
           booking: bookingWithVehicles,
@@ -310,6 +314,7 @@ export function BillPage() {
       setLoading(false);
     }
   }, [
+    lang,
     bookingParamId,
     billParamId,
     user,
@@ -326,24 +331,13 @@ export function BillPage() {
   const snapshot = bill?.snapshot ?? null;
 
   const mediaPaths = useMemo(
-    () => [
-      snapshot?.owner.logo_path,
-      snapshot?.owner.signature_path,
-      snapshot?.vehicle.photo_path,
-    ],
-    [
-      snapshot?.owner.logo_path,
-      snapshot?.owner.signature_path,
-      snapshot?.vehicle.photo_path,
-    ],
+    () => [snapshot?.owner.logo_path, snapshot?.owner.signature_path, snapshot?.vehicle.photo_path],
+    [snapshot?.owner.logo_path, snapshot?.owner.signature_path, snapshot?.vehicle.photo_path],
   );
   const { signedUrls } = useSignedMediaUrls(mediaPaths);
 
   const paymentsList = useMemo(
-    () =>
-      [...(booking?.payments ?? [])].sort((a, b) =>
-        a.paid_on.localeCompare(b.paid_on),
-      ),
+    () => [...(booking?.payments ?? [])].sort((a, b) => a.paid_on.localeCompare(b.paid_on)),
     [booking?.payments],
   );
 
@@ -410,9 +404,7 @@ export function BillPage() {
       bookingStatus: resolveIndependentBookingStatus(booking),
       journeyStatus: resolveIndependentJourneyStatus(booking),
       payments: separateBookingFeeBillNo
-        ? paymentsList.filter(
-            (p) => p.allocation !== 'booking_fee' && p.category !== 'booking_fee',
-          )
+        ? paymentsList.filter((p) => p.allocation !== 'booking_fee' && p.category !== 'booking_fee')
         : paymentsList,
       retainedAdvance: booking.retained_advance,
       retainedBookingFee: booking.retained_booking_fee,
@@ -423,19 +415,17 @@ export function BillPage() {
   const settlement = useMemo(() => {
     if (!bill || !snapshot || !booking) return null;
     const effectiveStatus =
-      booking.status === 'cancelled' || bill.status === 'cancelled'
-        ? 'cancelled'
-        : booking.status;
-    const snap=snapshot
-    const feeOnly=snap.invoice_kind==='booking_fee'
-    const fee=Number(snap.amounts.booking_fee??snap.trip.booking_fee??0)
-    const paid=paymentsList.filter(p=>{
-     const feePayment=p.allocation==='booking_fee'||p.category==='booking_fee'
-     return feeOnly?feePayment:!Boolean(separateBookingFeeBillNo)||!feePayment
-    })
+      booking.status === 'cancelled' || bill.status === 'cancelled' ? 'cancelled' : booking.status;
+    const snap = snapshot;
+    const feeOnly = snap.invoice_kind === 'booking_fee';
+    const fee = Number(snap.amounts.booking_fee ?? snap.trip.booking_fee ?? 0);
+    const paid = paymentsList.filter((p) => {
+      const feePayment = p.allocation === 'booking_fee' || p.category === 'booking_fee';
+      return feeOnly ? feePayment : !Boolean(separateBookingFeeBillNo) || !feePayment;
+    });
     return calculateSettlementSummary({
-      total: separateInvoiceTotal(snap.amounts.total,fee),
-      bookingFee: Boolean(separateBookingFeeBillNo)?0:fee,
+      total: separateInvoiceTotal(snap.amounts.total, fee),
+      bookingFee: Boolean(separateBookingFeeBillNo) ? 0 : fee,
       existingPayments: paid.map((p) => ({
         amount: Number(p.amount ?? 0),
         adjusts_bill: p.adjusts_bill,
@@ -522,58 +512,54 @@ export function BillPage() {
       );
       setBooking(updatedBooking);
       setBill(refreshed);
+      await loadBill();
     } catch (err) {
       setActionError(err instanceof Error ? err.message : String(err));
     }
   }
 
-  async function handlePrintOrPdf() {
-    if (!supabase || !user || !bill || !booking) return;
-    setActionError(null);
+  async function issueInvoice() {
+    if (!bill || !booking || !supabase || printing || bill.status !== 'draft' || !navigator.onLine)
+      return;
+    if (
+      !window.confirm(
+        words.lock + ' ' + bill.bill_number + ' · ' + formatINR(Number(bill.total_amount)),
+      )
+    )
+      return;
     setPrinting(true);
+    setActionError(null);
     try {
-      if (bill.status === 'draft' || bill.status === 'finalized' || bill.status === 'adjusted') {
-        const latestDraftSnapshot =
-          bill.status === 'draft'
-            ? buildBillSnapshot({
-                booking:
-                  assignedVehicles.length > 0
-                    ? {
-                        ...booking,
-                        booking_vehicles: assignedVehicles.map((v, i) => ({
-                          id: `${booking.id}-v-${i}`,
-                          booking_id: booking.id,
-                          vehicle_id: v.id,
-                          assigned_start_at: booking.start_at,
-                          assigned_end_at: booking.end_at,
-                          status: 'confirmed',
-                          vehicle: v,
-                        })),
-                      }
-                    : booking,
-                profile,
-                invoiceKind: bill.invoice_kind ?? requestedKind,
-              }).snapshot
-            : null;
-        const { data: finalizedRow, error: finErr } = await supabase.rpc(
-          'finalize_and_print_bill',
-          {
-            p_bill: bill.id,
-            p_snapshot: latestDraftSnapshot,
-            p_actor: user.email ?? user.id,
-          },
-        );
-        if (finErr) {
-          setActionError(finErr.message);
-          return;
-        }
-        setBill(finalizedRow as BillRecord);
-      }
-      window.setTimeout(() => {
-        window.print();
-      }, 80);
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : String(err));
+      const { data, error } = await supabase.rpc('issue_invoice_v7', {
+        p_bill: bill.id,
+        p_stamp: bill.updated_at,
+        p_amount: bill.total_amount,
+        p_booking_stamp: booking.updated_at,
+      });
+      if (error) throw Error(error.message);
+      setBill(data);
+    } catch (e) {
+      setActionError(String(e));
+    } finally {
+      setPrinting(false);
+    }
+  }
+  async function handlePrintOrPdf() {
+    if (!supabase || !user || !bill || printing || !['finalized', 'adjusted'].includes(bill.status))
+      return;
+    setPrinting(true);
+    setActionError(null);
+    try {
+      const { data, error } = await supabase.rpc('finalize_and_print_bill', {
+        p_bill: bill.id,
+        p_snapshot: null,
+        p_actor: user.id,
+      });
+      if (error) throw Error(error.message);
+      setBill(data);
+      window.setTimeout(() => window.print(), 80);
+    } catch (e) {
+      setActionError(String(e));
     } finally {
       setPrinting(false);
     }
@@ -813,10 +799,9 @@ export function BillPage() {
   const bStatus = resolveIndependentBookingStatus(booking);
   const invoiceKind = bill.invoice_kind ?? snapshot.invoice_kind ?? 'final';
   const isUncompletedFinalWarning =
-    invoiceKind === 'final' && bStatus !== 'cancelled' && jStatus !== 'completed';
+    invoiceKind === 'final' && (bStatus === 'cancelled' || jStatus !== 'completed');
 
-  const isCancelledBooking =
-    booking.status === 'cancelled' || bill.status === 'cancelled';
+  const isCancelledBooking = booking.status === 'cancelled' || bill.status === 'cancelled';
   const isFinalized = bill.status === 'finalized' || bill.status === 'adjusted';
   const isReplaced = bill.status === 'replaced';
   const isDraft = bill.status === 'draft';
@@ -832,14 +817,12 @@ export function BillPage() {
           ? t.bill.taxInvoiceTitle
           : t.bill.billTitle;
 
-  const logoUrl = snapshot.owner.logo_path
-    ? signedUrls[snapshot.owner.logo_path] ?? null
-    : null;
+  const logoUrl = snapshot.owner.logo_path ? (signedUrls[snapshot.owner.logo_path] ?? null) : null;
   const signatureUrl = snapshot.owner.signature_path
-    ? signedUrls[snapshot.owner.signature_path] ?? null
+    ? (signedUrls[snapshot.owner.signature_path] ?? null)
     : null;
   const vehiclePhotoUrl = snapshot.vehicle.photo_path
-    ? signedUrls[snapshot.vehicle.photo_path] ?? null
+    ? (signedUrls[snapshot.vehicle.photo_path] ?? null)
     : null;
 
   const billCategory = classifyBillCategory({
@@ -877,9 +860,7 @@ export function BillPage() {
   });
 
   const whatsappUrl = buildWhatsAppUrl(snapshot.customer.phone, summaryText);
-  const has10DigitCustomerPhone = Boolean(
-    extractIndian10Digits(snapshot.customer.phone),
-  );
+  const has10DigitCustomerPhone = Boolean(extractIndian10Digits(snapshot.customer.phone));
   const auditEntries = Array.isArray(bill.audit_log) ? bill.audit_log : [];
 
   const topBillsAction = (
@@ -892,50 +873,65 @@ export function BillPage() {
     </Link>
   );
 
-  const billStickyBar = (
-    <StickyActionBar>
-      <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-end">
+  const billStickyBar =
+    isUncompletedFinalWarning || isCancelledBooking || isReplaced ? (
+      <StickyActionBar>
+        <Link to={'/bookings/' + booking.id}>{t.calendar.openBooking}</Link>
+      </StickyActionBar>
+    ) : isDraft ? (
+      <StickyActionBar>
         <button
-          type="button"
-          onClick={() => void handleShare()}
-          className="inline-flex min-h-[var(--btn-height)] items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-sunken)] px-3.5 text-xs font-bold text-[var(--text)]"
+          className="w-full rounded-xl bg-[var(--primary)] p-3 font-bold text-[var(--on-primary)]"
+          disabled={printing || !navigator.onLine}
+          onClick={() => void issueInvoice()}
         >
-          <Icon name="share" size={16} />
-          <span>{t.bill.shareButton}</span>
+          {words.issue} · {formatINR(Number(bill.total_amount))}
         </button>
+      </StickyActionBar>
+    ) : (
+      <StickyActionBar>
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-end">
+          <button
+            type="button"
+            onClick={() => void handleShare()}
+            className="inline-flex min-h-[var(--btn-height)] items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-sunken)] px-3.5 text-xs font-bold text-[var(--text)]"
+          >
+            <Icon name="share" size={16} />
+            <span>{t.bill.shareButton}</span>
+          </button>
 
-        <a
-          href={whatsappUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex min-h-[var(--btn-height)] items-center justify-center gap-1.5 rounded-xl bg-[var(--success)] px-3.5 text-xs font-bold text-[var(--on-success)]"
-        >
-          <Icon name="message" size={16} />
-          <span>{t.bill.whatsappButton}</span>
-        </a>
+          <a
+            href={whatsappUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-[var(--btn-height)] items-center justify-center gap-1.5 rounded-xl bg-[var(--success)] px-3.5 text-xs font-bold text-[var(--on-success)]"
+          >
+            <Icon name="message" size={16} />
+            <span>{t.bill.whatsappButton}</span>
+          </a>
 
-        <button
-          type="button"
-          disabled={printing}
-          onClick={() => void handlePrintOrPdf()}
-          className="inline-flex min-h-[var(--btn-height)] items-center justify-center gap-1.5 rounded-xl border border-[var(--primary)] bg-[var(--surface)] px-3.5 text-xs font-bold text-[var(--primary)] disabled:opacity-60"
-        >
-          <Icon name="download" size={16} />
-          <span>{t.bill.downloadPdfButton}</span>
-        </button>
+          <button
+            type="button"
+            disabled={printing}
+            onClick={() => void handlePrintOrPdf()}
+            className="inline-flex min-h-[var(--btn-height)] items-center justify-center gap-1.5 rounded-xl border border-[var(--primary)] bg-[var(--surface)] px-3.5 text-xs font-bold text-[var(--primary)] disabled:opacity-60"
+          >
+            <Icon name="download" size={16} />
+            <span>{t.bill.downloadPdfButton}</span>
+          </button>
 
-        <button
-          type="button"
-          disabled={printing}
-          onClick={() => void handlePrintOrPdf()}
-          className="inline-flex min-h-[var(--btn-height)] items-center justify-center gap-1.5 rounded-xl bg-[var(--primary)] px-4 text-xs font-bold text-[var(--on-primary)] disabled:opacity-60"
-        >
-          <Icon name="print" size={16} />
-          <span>{isFinalized ? t.bill.reprintButton : t.bill.printButton}</span>
-        </button>
-      </div>
-    </StickyActionBar>
-  );
+          <button
+            type="button"
+            disabled={printing}
+            onClick={() => void handlePrintOrPdf()}
+            className="inline-flex min-h-[var(--btn-height)] items-center justify-center gap-1.5 rounded-xl bg-[var(--primary)] px-4 text-xs font-bold text-[var(--on-primary)] disabled:opacity-60"
+          >
+            <Icon name="print" size={16} />
+            <span>{bill.print_count > 0 ? t.bill.reprintButton : t.bill.printButton}</span>
+          </button>
+        </div>
+      </StickyActionBar>
+    );
 
   const inputClass =
     'min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface-sunken)] px-3 text-base text-[var(--text)]';
@@ -959,33 +955,23 @@ export function BillPage() {
           </div>
         ) : null}
 
-        {!isReplaced && <ShareControls bill={bill} onUpdate={setBill}/>}
-        {isUncompletedFinalWarning ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--warning)]/40 bg-[var(--warning-soft)] px-4 py-3 text-xs text-[var(--warning)]">
-            <span className="font-semibold">
-              {t.bookingV3.statuses.journey.not_started} — {t.bill.draftBadge}.{' '}
-              {t.bookingV3.actions.completeJourney}
-            </span>
-            <div className="flex gap-2">
-              {Number(booking.booking_fee ?? 0) > 0 ? (
-                <Link
-                  to={`/bookings/${booking.id}/bill?kind=booking_fee`}
-                  className="inline-flex min-h-[40px] items-center rounded-xl border border-[var(--warning)] bg-[var(--surface)] px-3 font-bold text-[var(--text)]"
-                >
-                  {t.bookingV3.advanceOptions.bookingFeeAmountLabel}
-                </Link>
-              ) : null}
-              <Link
-                to={`/bookings/${booking.id}/settle`}
-                className="inline-flex min-h-[40px] items-center rounded-xl bg-[var(--accent)] px-3 font-bold text-[var(--on-accent)]"
-              >
-                {t.bookingV3.actions.completeJourney}
-              </Link>
-            </div>
-          </div>
-        ) : null}
-
-        {isFullyPaid && !isReplaced ? (
+        {isFinalized && !isUncompletedFinalWarning && !isCancelledBooking && (
+          <ShareControls bill={bill} onUpdate={setBill} />
+        )}
+        {isUncompletedFinalWarning && <p role="alert">{words.end}</p>}
+        {isDraft && (
+          <p>
+            {words.draft} · {words.lock}
+          </p>
+        )}
+        {isFinalized &&
+          invoiceKind === 'final' &&
+          !separateBookingFeeBillNo &&
+          toPaise(Number(bill.total_amount)) !==
+            toPaise(buildBillSnapshot({ booking, profile, invoiceKind }).total) && (
+            <p role="alert">{words.gap}</p>
+          )}
+        {isFullyPaid && !isReplaced && !isUncompletedFinalWarning ? (
           <div
             role="status"
             className="rounded-2xl border border-[var(--success)]/35 bg-[var(--success-soft)] px-4 py-2.5 text-xs text-[var(--success)]"
@@ -995,7 +981,7 @@ export function BillPage() {
           </div>
         ) : null}
 
-        {isFinalized ? (
+        {isFinalized && !isUncompletedFinalWarning && !isCancelledBooking ? (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--success)]/35 bg-[var(--success-soft)] px-4 py-3 text-xs text-[var(--success)]">
             <p className="font-medium">{t.bill.finalizedReadOnlyBanner}</p>
             <div className="flex flex-wrap gap-2">
@@ -1038,6 +1024,7 @@ export function BillPage() {
             </div>
           </div>
         ) : (
+          !isUncompletedFinalWarning &&
           finance.totalOutstanding > 0 &&
           !isCancelledBooking &&
           !isReplaced && (
@@ -1073,9 +1060,7 @@ export function BillPage() {
 
         {isDraft && snapshot.trip.gst_enabled ? (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-xs">
-            <span className="font-semibold text-[var(--text)]">
-              {t.bookings.gstTypeLabel}:
-            </span>
+            <span className="font-semibold text-[var(--text)]">{t.bookings.gstTypeLabel}:</span>
             <select
               value={snapshot.trip.gst_type}
               onChange={(e) => void handleDraftGstTypeChange(e.target.value as GstType)}
@@ -1088,9 +1073,7 @@ export function BillPage() {
         ) : null}
 
         {!has10DigitCustomerPhone ? (
-          <p className="text-xs text-[var(--text-muted)]">
-            {t.bill.noCustomerPhoneHint}
-          </p>
+          <p className="text-xs text-[var(--text-muted)]">{t.bill.noCustomerPhoneHint}</p>
         ) : null}
       </div>
 
@@ -1099,7 +1082,11 @@ export function BillPage() {
         <BillDocument
           bill={bill}
           snapshot={snapshot}
-          paymentsList={paymentsList.filter(p=>bill.invoice_kind==='booking_fee'?p.allocation==='booking_fee':!separateBookingFeeBillNo||p.allocation!=='booking_fee')}
+          paymentsList={paymentsList.filter((p) =>
+            bill.invoice_kind === 'booking_fee'
+              ? p.allocation === 'booking_fee'
+              : !separateBookingFeeBillNo || p.allocation !== 'booking_fee',
+          )}
           settlement={settlement}
           finance={finance}
           billCategory={billCategory}
@@ -1119,9 +1106,7 @@ export function BillPage() {
       {/* Individual Installment Receipts Quick List */}
       {paymentsList.length > 0 ? (
         <section className="mx-auto w-full max-w-[210mm] space-y-2 rounded-[var(--card-radius)] border border-[var(--border)] bg-[var(--surface)] p-[var(--card-padding)] text-xs print:hidden">
-          <h2 className="font-bold text-[var(--text)]">
-            {t.bill.paymentReceiptButton}
-          </h2>
+          <h2 className="font-bold text-[var(--text)]">{t.bill.paymentReceiptButton}</h2>
           <div className="flex flex-wrap gap-2">
             {paymentsList
               .filter((p) => p.transaction_status !== 'reversed')
@@ -1147,9 +1132,7 @@ export function BillPage() {
       <section className="mx-auto w-full max-w-[210mm] space-y-4 rounded-[var(--card-radius)] border border-[var(--border)] bg-[var(--surface)] p-[var(--card-padding)] text-xs print:hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
           <div>
-            <h2 className="text-sm font-bold text-[var(--text)]">
-              {t.bill.auditSectionTitle}
-            </h2>
+            <h2 className="text-sm font-bold text-[var(--text)]">{t.bill.auditSectionTitle}</h2>
             <p className="text-[var(--text-muted)]">
               {bill.bill_number} · {t.bill.printCountLabel}: {bill.print_count}
               {bill.finalized_at
@@ -1158,13 +1141,15 @@ export function BillPage() {
             </p>
           </div>
 
-          {bill.status==='draft' && !bill.finalized_at && !bill.first_printed_at && (<button
-            type="button"
-            onClick={() => setDeleteModalOpen(true)}
-            className="inline-flex min-h-[44px] items-center rounded-xl border border-[var(--danger)]/35 bg-[var(--danger-soft)] px-3.5 text-xs font-semibold text-[var(--danger)]"
-          >
-            {t.bill.deleteBillButton}
-          </button>)}
+          {bill.status === 'draft' && !bill.finalized_at && !bill.first_printed_at && (
+            <button
+              type="button"
+              onClick={() => setDeleteModalOpen(true)}
+              className="inline-flex min-h-[44px] items-center rounded-xl border border-[var(--danger)]/35 bg-[var(--danger-soft)] px-3.5 text-xs font-semibold text-[var(--danger)]"
+            >
+              {t.bill.deleteBillButton}
+            </button>
+          )}
         </div>
 
         {adjustments.length > 0 ? (
@@ -1178,9 +1163,7 @@ export function BillPage() {
                   <strong className="uppercase">{adj.adjustment_type}</strong> ·{' '}
                   {formatINR(Number(adj.amount))} — {adj.reason}
                 </span>
-                <span className="font-mono text-[11px]">
-                  {formatDateTimeIST(adj.created_at)}
-                </span>
+                <span className="font-mono text-[11px]">{formatDateTimeIST(adj.created_at)}</span>
               </div>
             ))}
           </div>
@@ -1194,9 +1177,7 @@ export function BillPage() {
                 className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[var(--surface-sunken)] px-3 py-2"
               >
                 <span>
-                  <strong className="uppercase text-[var(--accent)]">
-                    {entry.action}
-                  </strong>
+                  <strong className="uppercase text-[var(--accent)]">{entry.action}</strong>
                   {entry.reason ? ` — ${entry.reason}` : ''}
                   {entry.amount != null
                     ? ` (${formatINR(entry.amount)}${entry.mode ? ` · ${entry.mode}` : ''})`
@@ -1205,9 +1186,7 @@ export function BillPage() {
                   {entry.new_bill_number ? ` → ${entry.new_bill_number}` : ''}
                   {entry.by ? ` · ${entry.by}` : ''}
                 </span>
-                <span className="font-mono text-[11px]">
-                  {formatDateTimeIST(entry.at)}
-                </span>
+                <span className="font-mono text-[11px]">{formatDateTimeIST(entry.at)}</span>
               </li>
             ))}
           </ul>
@@ -1279,9 +1258,7 @@ export function BillPage() {
             </div>
           ) : null}
           <div className="space-y-1">
-            <label className="block text-xs font-semibold text-[var(--text-muted)]">
-              Type
-            </label>
+            <label className="block text-xs font-semibold text-[var(--text-muted)]">Type</label>
             <select
               value={adjustType}
               onChange={(e) => setAdjustType(e.target.value as AdjustmentType)}
@@ -1375,22 +1352,58 @@ export function BillPage() {
   );
 }
 
-function validLink(b:BillRecord){return !!b.public_token&&!b.link_revoked&&!!b.link_expires_at&&Date.parse(b.link_expires_at)>Date.now()}
-function ShareControls({bill,onUpdate}:{bill:BillRecord;onUpdate:(b:BillRecord)=>void}){
- const [busy,setBusy]=useState(false)
- const {lang}=usePreferences()
- const words=lang==='hi'?['लिंक बंद करें','नया लिंक बनाएं','लिंक की अंतिम तिथि','लिंक बंद है']:lang==='hinglish'?['Link band karein','Naya link banayein','Link valid hai','Link band hai']:['Revoke link','Create new link','Link valid until','Link inactive']
- const active=validLink(bill)
- async function change(){
-  if(!supabase||busy||!navigator.onLine||!confirm(words[active?0:1]+'?'))return
-  setBusy(true)
-  try{
-   const {data,error}=await supabase.rpc('manage_bill_link_v4',{p_bill:bill.id,p_revoke:active})
-   if(error)window.alert(error.message);else onUpdate(data)
-  }finally{setBusy(false)}
- }
- return <div className="flex flex-wrap items-center justify-between gap-1 text-xs text-[var(--text-muted)] print:hidden">
- <span>{active?words[2]+' '+new Date(bill.link_expires_at!).toLocaleDateString('en-IN'):words[3]}</span>
- <button className="sb-action" disabled={busy||!navigator.onLine} onClick={()=>void change()}>{words[active?0:1]}</button>
- </div>
+function validLink(b: BillRecord) {
+  return (
+    !!b.public_token &&
+    !b.link_revoked &&
+    !!b.link_expires_at &&
+    Date.parse(b.link_expires_at) > Date.now()
+  );
+}
+function ShareControls({
+  bill,
+  onUpdate,
+}: {
+  bill: BillRecord;
+  onUpdate: (b: BillRecord) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const { lang } = usePreferences();
+  const words =
+    lang === 'hi'
+      ? ['लिंक बंद करें', 'नया लिंक बनाएं', 'लिंक की अंतिम तिथि', 'लिंक बंद है']
+      : lang === 'hinglish'
+        ? ['Link band karein', 'Naya link banayein', 'Link valid hai', 'Link band hai']
+        : ['Revoke link', 'Create new link', 'Link valid until', 'Link inactive'];
+  const active = validLink(bill);
+  async function change() {
+    if (!supabase || busy || !navigator.onLine || !confirm(words[active ? 0 : 1] + '?')) return;
+    setBusy(true);
+    try {
+      const { data, error } = await supabase.rpc('manage_bill_link_v4', {
+        p_bill: bill.id,
+        p_revoke: active,
+      });
+      if (error) window.alert(error.message);
+      else onUpdate(data);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-1 text-xs text-[var(--text-muted)] print:hidden">
+      <span>
+        {active
+          ? words[2] + ' ' + new Date(bill.link_expires_at!).toLocaleDateString('en-IN')
+          : words[3]}
+      </span>
+      <button
+        className="sb-action"
+        disabled={busy || !navigator.onLine}
+        onClick={() => void change()}
+      >
+        {words[active ? 0 : 1]}
+      </button>
+    </div>
+  );
 }

@@ -99,6 +99,20 @@ describe('paymentService & reminders', () => {
       payment_due_date: '2026-12-13',
       payments: [{ id: 'p1', amount: 1000, mode: 'cash', paid_on: '2026-12-13' }],
     });
+    expect(
+      isThreeDayPaymentReminderDue(
+        { ...pendingBooking, archived_at: '2026-12-15' },
+        '2026-12-16',
+        null,
+      ),
+    ).toBe(false);
+    expect(
+      isThreeDayPaymentReminderDue(
+        { ...pendingBooking, status: 'confirmed', journey_status: 'not_started' },
+        '2026-12-16',
+        null,
+      ),
+    ).toBe(false);
     expect(isThreeDayPaymentReminderDue(pendingBooking, '2026-12-16', null)).toBe(true);
     expect(isThreeDayPaymentReminderDue(pendingBooking, '2026-12-16', '2026-12-14')).toBe(false);
     expect(isThreeDayPaymentReminderDue(pendingBooking, '2026-12-17', '2026-12-14')).toBe(true);
@@ -122,4 +136,3 @@ describe('paymentService & reminders', () => {
     expect(reminderText).toContain('ankit@upi');
   });
 });
-

@@ -4661,3 +4661,23 @@ export function mapLabels(lang:string){
  mapEstimate:t('Map estimate','मैप का अनुमान'),manual:t('Manual KM','मैनुअल दूरी'),
  }
 }
+
+export function lifecycle(lang:string) {
+  const l=(en:string,hi:string,mix:string)=>lang==='hi'?hi:lang==='hinglish'?mix:en;
+  return {
+    start:l('Start the journey first.','पहले यात्रा शुरू करें।','Pehle trip start karein.'),
+    time:l('Check actual times. Return must follow departure and neither can be in the future.','वास्तविक समय जाँचें। वापसी प्रस्थान के बाद हो और भविष्य में न हो।','Start aur return time check karein. Future time allowed nahi hai.'),
+    approve:l('Approve final charges and end journey?','अंतिम किराया स्वीकार करके यात्रा पूरी करें?','Final fare approve karke trip end karein?'),
+    issue:l('Issue invoice','इनवॉइस जारी करें','Invoice issue karein'),
+    lock:l('Check the amount. Issuing locks this invoice.','राशि जाँचें। जारी करने पर इनवॉइस लॉक हो जाएगा।','Amount check karein. Invoice lock ho jayega.'),
+    end:l('Final invoice available after trip completion and fare approval.','यात्रा पूरी होने और किराया स्वीकृत होने पर अंतिम बिल उपलब्ध होगा।','Trip complete aur fare approve hone par final bill milega.'),
+    upcoming:l('Upcoming collection','आगामी वसूली','Upcoming collection'),
+    void:l('Void premature invoice','समय से पहले जारी बिल निरस्त करें','Galat early invoice void karein'),
+    reason:l('Reason for voiding (5–300 characters)','निरस्त करने का कारण (5–300 अक्षर)','Void karne ka reason (5–300 characters)'),
+    number:l('Enter the invoice number to confirm. History stays saved.','पुष्टि के लिए बिल नंबर लिखें। इतिहास सुरक्षित रहेगा।','Bill number likhein. History safe rahegi.'),
+    gap:l('Booking and invoice amounts differ. Check fees, extras and corrections.','बुकिंग और बिल की राशि अलग है। शुल्क और संशोधन जाँचें।','Booking aur bill amount alag hain. Fees, extras aur corrections check karein.'),
+    archive:l('Cancel or complete before archiving.','संग्रह से पहले बुकिंग रद्द या पूरी करें।','Archive se pehle cancel ya complete karein.'),
+    review:l('Review invoices','बिल जाँचें','Invoices check karein'),
+    draft:l('Invoice preview','बिल पूर्वावलोकन','Invoice preview')
+  }
+}

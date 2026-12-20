@@ -1,11 +1,14 @@
-import {mapLabels} from '../i18n/translations'
-import {validMap,directions,duration} from '../lib/tripMap'
-import {mobileText} from '../i18n/translations';
+import { mapLabels } from '../i18n/translations';
+import { validMap, directions, duration } from '../lib/tripMap';
+import { mobileText } from '../i18n/translations';
 import { BookingVehiclePhoto } from '../components/VehiclePhoto';
-import {tripAction} from '../lib/offlineSync';
+import { tripAction } from '../lib/offlineSync';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { BookingConfirmationModal, type ConfirmedBookingSummaryData } from '../components/BookingConfirmationModal';
+import {
+  BookingConfirmationModal,
+  type ConfirmedBookingSummaryData,
+} from '../components/BookingConfirmationModal';
 import { CancelBookingModal } from '../components/CancelBookingModal';
 import { OwnerControls } from '../components/OwnerControls';
 import { Icon } from '../components/Icon';
@@ -21,12 +24,8 @@ import { useAuth } from '../context/AuthContext';
 import { usePreferences } from '../context/PreferencesContext';
 import { useToast } from '../context/ToastContext';
 import { buildPublicReceiptUrl, buildWhatsAppUrl } from '../lib/billLinks';
+import { partitionVehiclesByAvailability, type BookingSlot } from '../lib/bookingAvailability';
 import {
-  partitionVehiclesByAvailability,
-  type BookingSlot,
-} from '../lib/bookingAvailability';
-import {
-  ensureBookingPublicReceiptUrl,
   fetchBookingAuditLogsSafe,
   isMissingSchemaError,
   logAuditEntrySafe,
@@ -85,20 +84,13 @@ const EXPENSE_TYPES: ExpenseType[] = [
   'other',
 ];
 
-const PAYMENT_MODES: PaymentMode[] = [
-  'cash',
-  'upi',
-  'bank',
-  'card',
-  'cheque',
-  'other',
-];
+const PAYMENT_MODES: PaymentMode[] = ['cash', 'upi', 'bank', 'card', 'cheque', 'other'];
 
 export function BookingDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { user, profile } = useAuth();
-  const { t,lang } = usePreferences();
+  const { t, lang } = usePreferences();
   const { showToast } = useToast();
 
   const [booking, setBooking] = useState<BookingWithRelations | null>(null);
@@ -117,7 +109,9 @@ export function BookingDetailPage() {
   const [startModalOpen, setStartModalOpen] = useState(false);
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
-  const [payModalMode, setPayModalMode] = useState<'collect' | 'booking_fee' | 'refund' | null>(null);
+  const [payModalMode, setPayModalMode] = useState<'collect' | 'booking_fee' | 'refund' | null>(
+    null,
+  );
   const [receiptTarget, setReceiptTarget] = useState<PaymentSummary | null>(null);
   const [reverseTarget, setReverseTarget] = useState<PaymentSummary | null>(null);
   const [reverseReason, setReverseReason] = useState('');
@@ -169,7 +163,9 @@ export function BookingDetailPage() {
         supabase.from('vehicles').select('*'),
         supabase
           .from('bookings')
-          .select('id, vehicle_id, start_at, end_at, status, pickup, drop_place, booking_vehicles(vehicle_id,status)'),
+          .select(
+            'id, vehicle_id, start_at, end_at, status, pickup, drop_place, booking_vehicles(vehicle_id,status)',
+          ),
         fetchBookingAuditLogsSafe(id),
       ]);
 
@@ -196,7 +192,7 @@ export function BookingDetailPage() {
       setRsStartDate(journeyYmd);
       setRsStartTime(extractIstTimeHHMM(row.start_at) || '08:00');
       setRsReturnDate(returnYmd);
-      setRsReturnTime(extractIstTimeHHMM(row.end_at).replace(/^00:00$/,''));
+      setRsReturnTime(extractIstTimeHHMM(row.end_at).replace(/^00:00$/, ''));
       setRsReturnKnown(row.return_time_known ?? true);
 
       // Optional v3 queries (safe before 003 migration)
@@ -233,22 +229,20 @@ export function BookingDetailPage() {
     void loadBooking();
   }, [loadBooking]);
 
-  const finance = useMemo(
-    () => (booking ? bookingFinance(booking) : null),
-    [booking],
-  );
+  const finance = useMemo(() => (booking ? bookingFinance(booking) : null), [booking]);
 
   const bStatus = booking ? resolveIndependentBookingStatus(booking) : 'confirmed';
   const jStatus = booking ? resolveIndependentJourneyStatus(booking) : 'not_started';
   const invStatus = resolveInvoiceStatus(bills);
-  const opStatus = booking
-    ? bookingOperationalStatus(booking, todayYmd)
-    : 'upcoming';
+  const opStatus = booking ? bookingOperationalStatus(booking, todayYmd) : 'upcoming';
 
   const activeFinalBill = useMemo(
     () =>
       bills.find(
-        (b) => (b.invoice_kind ?? 'final') === 'final' && b.status !== 'replaced' && b.status !== 'cancelled',
+        (b) =>
+          (b.invoice_kind ?? 'final') === 'final' &&
+          b.status !== 'replaced' &&
+          b.status !== 'cancelled',
       ) ?? null,
     [bills],
   );
@@ -274,8 +268,14 @@ export function BookingDetailPage() {
       rescheduleRange.endIso,
       { excludeBookingId: booking.id, currentVehicleId: booking.vehicle_id },
     );
-    return avail.busyVehicles.find((bv) => bv.vehicle.id === booking.vehicle_id||bookingVehicles.some(v=>v.vehicle_id===bv.vehicle.id)) ?? null;
-  }, [allSlots, allVehicles, booking, bookingVehicles,rescheduleRange]);
+    return (
+      avail.busyVehicles.find(
+        (bv) =>
+          bv.vehicle.id === booking.vehicle_id ||
+          bookingVehicles.some((v) => v.vehicle_id === bv.vehicle.id),
+      ) ?? null
+    );
+  }, [allSlots, allVehicles, booking, bookingVehicles, rescheduleRange]);
 
   const sortedPayments = useMemo(() => {
     if (!booking) return [];
@@ -306,7 +306,14 @@ export function BookingDetailPage() {
       earnedBookingFeeRevenue: earnedFee,
       journeyExpenses: totalJourneyExpenses,
     });
-  }, [bStatus, booking?.retained_advance, booking?.retained_booking_fee, finance, jStatus, totalJourneyExpenses]);
+  }, [
+    bStatus,
+    booking?.retained_advance,
+    booking?.retained_booking_fee,
+    finance,
+    jStatus,
+    totalJourneyExpenses,
+  ]);
 
   async function handleSaveMeter(e: FormEvent) {
     e.preventDefault();
@@ -325,8 +332,7 @@ export function BookingDetailPage() {
 
     setSavingMeter(true);
     try {
-      const actualDist =
-        sVal != null && eVal != null ? Math.round((eVal - sVal) * 10) / 10 : null;
+      const actualDist = sVal != null && eVal != null ? Math.round((eVal - sVal) * 10) / 10 : null;
       let res = await supabase
         .from('bookings')
         .update({
@@ -367,13 +373,35 @@ export function BookingDetailPage() {
 
     setRescheduling(true);
     try {
-      const queued=await tripAction({bookingId:booking.id,version:booking.updated_at,action:'reschedule',data:{start_at:rescheduleRange.startIso,end_at:rescheduleRange.endIso,return_time_known:rsReturnKnown}},makeIdempotencyKey('move'),booking.pickup)
-      if(queued){setRescheduleOpen(false);showToast({message:t.bookingV3.sync.offlineNotice});return}
+      const queued = await tripAction(
+        {
+          bookingId: booking.id,
+          version: booking.updated_at,
+          action: 'reschedule',
+          data: {
+            start_at: rescheduleRange.startIso,
+            end_at: rescheduleRange.endIso,
+            return_time_known: rsReturnKnown,
+          },
+        },
+        makeIdempotencyKey('move'),
+        booking.pickup,
+      );
+      if (queued) {
+        setRescheduleOpen(false);
+        showToast({ message: t.bookingV3.sync.offlineNotice });
+        return;
+      }
       setRescheduleOpen(false);
       showToast({ message: t.common.save });
       await loadBooking();
-    } catch(err){setActionError(getDbErrorKind(err)==='doubleBooking'?t.bookings.doubleBookingError:(err as Error).message)}
-    finally {
+    } catch (err) {
+      setActionError(
+        getDbErrorKind(err) === 'doubleBooking'
+          ? t.bookings.doubleBookingError
+          : (err as Error).message,
+      );
+    } finally {
       setRescheduling(false);
     }
   }
@@ -389,8 +417,7 @@ export function BookingDetailPage() {
 
     setSavingExp(true);
     setActionError(null);
-    const isOffline =
-      typeof navigator !== 'undefined' && navigator.onLine === false;
+    const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
     try {
       if (isOffline) {
         const key = makeIdempotencyKey('exp');
@@ -476,7 +503,9 @@ export function BookingDetailPage() {
       setExpRecoverable(false);
       showToast({ message: t.common.save });
       await loadBooking();
-    } catch(e){setActionError((e as Error).message)} finally {
+    } catch (e) {
+      setActionError((e as Error).message);
+    } finally {
       setSavingExp(false);
     }
   }
@@ -525,26 +554,22 @@ export function BookingDetailPage() {
     );
   }
 
-  const bookingNo =
-    booking.booking_number || `#${booking.id.slice(0, 6).toUpperCase()}`;
+  const bookingNo = booking.booking_number || `#${booking.id.slice(0, 6).toUpperCase()}`;
   const fullVehicle = allVehicles.find((v) => v.id === booking.vehicle_id);
   const telHref = toTelHref(booking.customer?.phone);
   const progressPct =
     finance.grandTotalPayable > 0
-      ? Math.min(
-          100,
-          Math.round((finance.netPaymentsReceived / finance.grandTotalPayable) * 100),
-        )
+      ? Math.min(100, Math.round((finance.netPaymentsReceived / finance.grandTotalPayable) * 100))
       : 100;
 
   const publicReceiptUrl =
-    activeFinalBill?.id && activeFinalBill.public_token && !activeFinalBill.link_revoked && Date.parse(activeFinalBill.link_expires_at??"")>Date.now()
-      ? buildPublicReceiptUrl(
-          activeFinalBill.id,
-          activeFinalBill.public_token,
-          undefined,
-          jStatus !== 'completed',
-        )
+    jStatus === 'completed' &&
+    activeFinalBill?.id &&
+    activeFinalBill.status !== 'draft' &&
+    activeFinalBill.public_token &&
+    !activeFinalBill.link_revoked &&
+    Date.parse(activeFinalBill.link_expires_at ?? '') > Date.now()
+      ? buildPublicReceiptUrl(activeFinalBill.id, activeFinalBill.public_token, undefined, false)
       : null;
 
   const bookingReceiptWaText = buildBookingConfirmationText({
@@ -588,24 +613,6 @@ export function BookingDetailPage() {
         }),
   );
 
-  async function handleResolveReceiptUrl(): Promise<string | null> {
-    if (!booking || bStatus !== 'confirmed') return null;
-    if (publicReceiptUrl) return publicReceiptUrl;
-    const url = await ensureBookingPublicReceiptUrl({
-      booking: {
-        ...booking,
-        booking_vehicles:
-          bookingVehicles.length > 0 ? bookingVehicles : booking.booking_vehicles,
-      },
-      profile,
-      actor: user?.email ?? user?.id ?? 'owner',
-    });
-    if (url) {
-      void loadBooking();
-    }
-    return url;
-  }
-
   function openConfirmationReceiptModal() {
     if (!booking || !finance) return;
     setConfirmDocModal({
@@ -617,9 +624,7 @@ export function BookingDetailPage() {
         booking.end_at,
         booking.return_time_known ?? true,
       ),
-      stopsText: Array.isArray(booking.via_stops)
-        ? booking.via_stops.join(' → ')
-        : '',
+      stopsText: Array.isArray(booking.via_stops) ? booking.via_stops.join(' → ') : '',
       totalFare: finance.journeyTotal,
       bookingFee: finance.separateBookingFee,
       adjustableAdvancePaid: finance.adjustableFarePayments,
@@ -629,14 +634,13 @@ export function BookingDetailPage() {
       isDraft: bStatus === 'draft',
       hideViewBooking: true,
       receiptUrl: publicReceiptUrl,
-      onResolveReceiptUrl: handleResolveReceiptUrl,
     });
   }
 
   const cardClass =
     'space-y-3 rounded-[var(--card-radius)] border border-[var(--border)] bg-[var(--surface)] p-[var(--card-padding)] shadow-[var(--shadow-sm)]';
-  const route=booking.pricing_snapshot?.route_map
-  const mapText=mapLabels(lang)
+  const route = booking.pricing_snapshot?.route_map;
+  const mapText = mapLabels(lang);
   const stickyBtnClass =
     'inline-flex min-h-[48px] flex-auto items-center justify-center gap-1 rounded-full px-3 text-xs font-bold whitespace-nowrap shadow-[var(--shadow-sm)] transition active:scale-[0.98] sm:gap-1.5 sm:px-4 sm:text-sm';
 
@@ -646,18 +650,20 @@ export function BookingDetailPage() {
       backTo="/bookings"
       actions={
         <div className="flex items-center gap-1.5">
-          <Link
-            to={`/bookings/${booking.id}/edit`}
-            aria-label={t.bookings.detail.editButton}
-            className="inline-flex h-11 min-w-[44px] items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-sunken)] px-3 text-xs font-semibold text-[var(--text)]"
-          >
-            <Icon name="edit" size={16} />
-          </Link>
+          {!['cancelled', 'completed'].includes(booking.status) && (
+            <Link
+              to={`/bookings/${booking.id}/edit`}
+              aria-label={t.bookings.detail.editButton}
+              className="inline-flex h-11 min-w-[44px] items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-sunken)] px-3 text-xs font-semibold text-[var(--text)]"
+            >
+              <Icon name="edit" size={16} />
+            </Link>
+          )}
         </div>
       }
       stickyBar={
         <StickyActionBar>
-          {bStatus !== 'cancelled' && finance.totalOutstanding > 0 ? (
+          {bStatus === 'confirmed' && finance.totalOutstanding > 0 ? (
             <button
               type="button"
               onClick={() => setPayModalMode('collect')}
@@ -668,7 +674,7 @@ export function BookingDetailPage() {
             </button>
           ) : null}
 
-          {bStatus !== 'cancelled' && jStatus === 'not_started' ? (
+          {bStatus === 'confirmed' && !booking.archived_at && jStatus === 'not_started' ? (
             <button
               type="button"
               onClick={() => setStartModalOpen(true)}
@@ -690,7 +696,7 @@ export function BookingDetailPage() {
             </button>
           ) : null}
 
-          {jStatus === 'completed' || invStatus !== 'not_generated' ? (
+          {jStatus === 'completed' ? (
             <Link
               to={`/bookings/${booking.id}/bill`}
               className={`${stickyBtnClass} bg-[var(--primary)] text-[var(--on-primary)]`}
@@ -715,11 +721,9 @@ export function BookingDetailPage() {
         ) : null}
 
         {/* Overdue Completion Suggestion (never auto-completed without owner review) */}
-        {opStatus === 'overdue_completion' ? (
+        {opStatus === 'overdue_completion' && jStatus === 'in_progress' ? (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--warning)]/45 bg-[var(--warning-soft)] px-4 py-3 text-xs text-[var(--warning)]">
-            <span className="font-bold">
-              {t.bookingV3.statuses.operational.overdue_completion}
-            </span>
+            <span className="font-bold">{t.bookingV3.statuses.operational.overdue_completion}</span>
             <button
               type="button"
               onClick={() => navigate(`/bookings/${booking.id}/settle`)}
@@ -730,7 +734,12 @@ export function BookingDetailPage() {
           </div>
         ) : null}
 
-        <button className="archive-link" onClick={()=>setDeleteModalOpen(true)}><Icon name={booking.archived_at?"archive":"layers"} size={18}/>{booking.archived_at?mobileText(lang)('archived')+' · ':''}{mobileText(lang)('manage')}<Icon name="chevronRight" size={16}/></button>
+        <button className="archive-link" onClick={() => setDeleteModalOpen(true)}>
+          <Icon name={booking.archived_at ? 'archive' : 'layers'} size={18} />
+          {booking.archived_at ? mobileText(lang)('archived') + ' · ' : ''}
+          {mobileText(lang)('manage')}
+          <Icon name="chevronRight" size={16} />
+        </button>
         {/* SECTION 1: Booking Header, Vehicle Card & Independent Statuses */}
         <section className={cardClass}>
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -767,7 +776,7 @@ export function BookingDetailPage() {
                   ? `${booking.vehicle.reg_number}${
                       fullVehicle?.seats ? ` · ${fullVehicle.seats} ${t.common.seatsUnit}` : ''
                     }`
-                  : bookingVehicles[0]?.vehicle?.reg_number ?? '—'}
+                  : (bookingVehicles[0]?.vehicle?.reg_number ?? '—')}
               </p>
               {booking.vehicle?.fuel_type ? (
                 <p className="text-[11px] font-medium text-[var(--text-muted)]">
@@ -775,13 +784,15 @@ export function BookingDetailPage() {
                 </p>
               ) : null}
             </div>
-            <Link
-              to={`/bookings/${booking.id}/edit`}
-              aria-label={t.bookings.detail.editButton}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--surface)] hover:text-[var(--text)]"
-            >
-              <Icon name="chevronRight" size={18} />
-            </Link>
+            {!['cancelled', 'completed'].includes(booking.status) && (
+              <Link
+                to={`/bookings/${booking.id}/edit`}
+                aria-label={t.bookings.detail.editButton}
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--surface)] hover:text-[var(--text)]"
+              >
+                <Icon name="chevronRight" size={18} />
+              </Link>
+            )}
           </div>
 
           {/* Compact Key-Value Summary Rows */}
@@ -793,9 +804,7 @@ export function BookingDetailPage() {
                   <dt className="text-[11px] text-[var(--text-muted)]">
                     {t.bookingV3.wizard.reviewCustomer}
                   </dt>
-                  <dd className="font-bold text-[var(--text)]">
-                    {booking.customer?.name ?? '—'}
-                  </dd>
+                  <dd className="font-bold text-[var(--text)]">{booking.customer?.name ?? '—'}</dd>
                 </div>
               </div>
               {telHref ? (
@@ -838,13 +847,36 @@ export function BookingDetailPage() {
                     .filter(Boolean)
                     .join(' → ')}{' '}
                   ({finance.km} KM)
-                  {validMap(route)&&<div className="mt-2 text-sm">
-                    <p>{mapText.one} · {(route.meters/1000).toFixed(1)} km · {duration(route.seconds)}</p>
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      <a className="sb-action" target="_blank" rel="noreferrer" href={directions(route.points)}><Icon name="route"/>{mapText.navigate}</a>
-                      <a className="sb-action" target="_blank" rel="noreferrer" href={'https://wa.me/?text='+encodeURIComponent(directions(route.points))}><Icon name="message"/>{mapText.share}</a>
+                  {validMap(route) && (
+                    <div className="mt-2 text-sm">
+                      <p>
+                        {mapText.one} · {(route.meters / 1000).toFixed(1)} km ·{' '}
+                        {duration(route.seconds)}
+                      </p>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        <a
+                          className="sb-action"
+                          target="_blank"
+                          rel="noreferrer"
+                          href={directions(route.points)}
+                        >
+                          <Icon name="route" />
+                          {mapText.navigate}
+                        </a>
+                        <a
+                          className="sb-action"
+                          target="_blank"
+                          rel="noreferrer"
+                          href={
+                            'https://wa.me/?text=' + encodeURIComponent(directions(route.points))
+                          }
+                        >
+                          <Icon name="message" />
+                          {mapText.share}
+                        </a>
+                      </div>
                     </div>
-                  </div>}
+                  )}
                 </dd>
               </div>
             </div>
@@ -898,7 +930,7 @@ export function BookingDetailPage() {
           </div>
 
           {/* Quick Share / WhatsApp / Print + Journey Actions */}
-          {bStatus !== 'cancelled' ? (
+          {bStatus === 'confirmed' ? (
             <div className="space-y-2 pt-1">
               <div className="grid grid-cols-4 gap-2">
                 <button
@@ -934,25 +966,29 @@ export function BookingDetailPage() {
                     <span>{t.bill.whatsappButton}</span>
                   </a>
                 )}
-                <Link
-                  to={`/bookings/${booking.id}/bill`}
-                  className="flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-2xl border border-[var(--border)] bg-[var(--surface-sunken)] px-1 py-2 text-[11px] font-semibold text-[var(--text)] transition hover:border-[var(--accent)]"
-                >
-                  <Icon name="print" size={18} />
-                  <span>{t.bill.printButton}</span>
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => setRescheduleOpen(true)}
-                  className="flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-2xl border border-[var(--border)] bg-[var(--surface-sunken)] px-1 py-2 text-[11px] font-semibold text-[var(--text)] transition hover:border-[var(--accent)]"
-                >
-                  <Icon name="calendar" size={18} />
-                  <span className="truncate max-w-full">{t.bookingV3.actions.reschedule}</span>
-                </button>
+                {jStatus === 'completed' && (
+                  <Link
+                    to={`/bookings/${booking.id}/bill`}
+                    className="flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-2xl border border-[var(--border)] bg-[var(--surface-sunken)] px-1 py-2 text-[11px] font-semibold text-[var(--text)] transition hover:border-[var(--accent)]"
+                  >
+                    <Icon name="print" size={18} />
+                    <span>{t.bill.printButton}</span>
+                  </Link>
+                )}
+                {jStatus === 'not_started' && (
+                  <button
+                    type="button"
+                    onClick={() => setRescheduleOpen(true)}
+                    className="flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-2xl border border-[var(--border)] bg-[var(--surface-sunken)] px-1 py-2 text-[11px] font-semibold text-[var(--text)] transition hover:border-[var(--accent)]"
+                  >
+                    <Icon name="calendar" size={18} />
+                    <span className="truncate max-w-full">{t.bookingV3.actions.reschedule}</span>
+                  </button>
+                )}
               </div>
 
               <div className="flex flex-wrap gap-2">
-                {jStatus !== 'completed' ? (
+                {jStatus === 'in_progress' ? (
                   <button
                     type="button"
                     onClick={() => navigate(`/bookings/${booking.id}/settle`)}
@@ -962,14 +998,16 @@ export function BookingDetailPage() {
                     <span>{t.bookingV3.actions.completeJourney}</span>
                   </button>
                 ) : null}
-                <button
-                  type="button"
-                  onClick={() => setCancelModalOpen(true)}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--danger)]/35 bg-[var(--danger-soft)] px-3 text-xs font-bold text-[var(--danger)]"
-                >
-                  <Icon name="x" size={16} />
-                  <span>{t.bookings.detail.cancelBookingButton}</span>
-                </button>
+                {jStatus !== 'completed' && (
+                  <button
+                    type="button"
+                    onClick={() => setCancelModalOpen(true)}
+                    className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--danger)]/35 bg-[var(--danger-soft)] px-3 text-xs font-bold text-[var(--danger)]"
+                  >
+                    <Icon name="x" size={16} />
+                    <span>{t.bookings.detail.cancelBookingButton}</span>
+                  </button>
+                )}
               </div>
             </div>
           ) : null}
@@ -981,7 +1019,7 @@ export function BookingDetailPage() {
             <h3 className="font-heading text-sm font-bold text-[var(--text)]">
               {t.bookingV3.sections.financialOverview}
             </h3>
-            {finance.totalOutstanding > 0 && bStatus !== 'cancelled' ? (
+            {finance.totalOutstanding > 0 && bStatus === 'confirmed' ? (
               <div className="flex flex-wrap gap-2">
                 <a
                   href={reminderWaUrl}
@@ -1018,17 +1056,13 @@ export function BookingDetailPage() {
 
           <div className="grid grid-cols-2 gap-2.5 text-xs tabular-nums sm:grid-cols-4">
             <div className="rounded-xl bg-[var(--surface-sunken)] p-3">
-              <p className="text-[var(--text-muted)]">
-                {t.bookingV3.wizard.grandTotalPayable}
-              </p>
+              <p className="text-[var(--text-muted)]">{t.bookingV3.wizard.grandTotalPayable}</p>
               <p className="text-base font-extrabold text-[var(--text)]">
                 {formatINR(finance.grandTotalPayable)}
               </p>
             </div>
             <div className="rounded-xl bg-[var(--surface-sunken)] p-3">
-              <p className="text-[var(--text-muted)]">
-                {t.bookingV3.detailLabels.totalReceived}
-              </p>
+              <p className="text-[var(--text-muted)]">{t.bookingV3.detailLabels.totalReceived}</p>
               <p className="text-base font-extrabold text-[var(--success)]">
                 {formatINR(finance.netPaymentsReceived)}
               </p>
@@ -1048,24 +1082,17 @@ export function BookingDetailPage() {
                       : 'text-[var(--success)]'
                 }`}
               >
-                {formatINR(
-                  finance.refundDue > 0
-                    ? finance.refundDue
-                    : finance.totalOutstanding,
-                )}
+                {formatINR(finance.refundDue > 0 ? finance.refundDue : finance.totalOutstanding)}
               </p>
             </div>
             <div className="rounded-xl bg-[var(--surface-sunken)] p-3">
-              <p className="text-[var(--text-muted)]">
-                {t.bookingV3.wizard.bookingFeeSeparate}
-              </p>
+              <p className="text-[var(--text-muted)]">{t.bookingV3.wizard.bookingFeeSeparate}</p>
               <p className="text-base font-bold text-[var(--accent)]">
                 {formatINR(finance.separateBookingFee)}
               </p>
               {finance.separateBookingFee > 0 ? (
                 <p className="text-[11px] text-[var(--text-muted)]">
-                  {t.bookingV3.detailLabels.paidTag}:{' '}
-                  {formatINR(finance.bookingFeePayments)}
+                  {t.bookingV3.detailLabels.paidTag}: {formatINR(finance.bookingFeePayments)}
                 </p>
               ) : null}
             </div>
@@ -1100,9 +1127,7 @@ export function BookingDetailPage() {
               </Link>
             </div>
             <div className="space-y-1 text-sm">
-              <p className="font-bold text-[var(--text)]">
-                {booking.customer?.name ?? '—'}
-              </p>
+              <p className="font-bold text-[var(--text)]">{booking.customer?.name ?? '—'}</p>
               <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
                 <span className="font-mono">
                   {booking.customer?.phone ?? '—'}
@@ -1121,14 +1146,10 @@ export function BookingDetailPage() {
                 ) : null}
               </div>
               {booking.customer?.address ? (
-                <p className="text-xs text-[var(--text-muted)]">
-                  {booking.customer.address}
-                </p>
+                <p className="text-xs text-[var(--text-muted)]">{booking.customer.address}</p>
               ) : null}
               {booking.customer?.notes ? (
-                <p className="text-xs text-[var(--text-muted)]">
-                  {booking.customer.notes}
-                </p>
+                <p className="text-xs text-[var(--text-muted)]">{booking.customer.notes}</p>
               ) : null}
             </div>
           </section>
@@ -1139,21 +1160,15 @@ export function BookingDetailPage() {
             </h3>
             <dl className="grid grid-cols-2 gap-2.5 text-xs">
               <div>
-                <dt className="text-[var(--text-muted)]">
-                  {t.bookingV3.fields.bookingDate}
-                </dt>
+                <dt className="text-[var(--text-muted)]">{t.bookingV3.fields.bookingDate}</dt>
                 <dd className="font-bold text-[var(--text)] tabular-nums">
                   {formatDateDDMMYYYY(booking.booking_date ?? booking.created_at)}
                 </dd>
               </div>
               <div>
-                <dt className="text-[var(--text-muted)]">
-                  {t.bookingV3.fields.paymentDueDate}
-                </dt>
+                <dt className="text-[var(--text-muted)]">{t.bookingV3.fields.paymentDueDate}</dt>
                 <dd className="font-semibold text-[var(--text)] tabular-nums">
-                  {booking.payment_due_date
-                    ? formatDateDDMMYYYY(booking.payment_due_date)
-                    : '—'}
+                  {booking.payment_due_date ? formatDateDDMMYYYY(booking.payment_due_date) : '—'}
                 </dd>
               </div>
               <div className="col-span-2">
@@ -1199,9 +1214,7 @@ export function BookingDetailPage() {
           </h3>
           <div className="grid gap-3 text-xs sm:grid-cols-2">
             <div>
-              <p className="text-[var(--text-muted)]">
-                {t.bookingV3.detailLabels.vehiclesHeading}
-              </p>
+              <p className="text-[var(--text-muted)]">{t.bookingV3.detailLabels.vehiclesHeading}</p>
               <p className="font-bold text-[var(--text)]">
                 {bookingVehicles.length > 0
                   ? bookingVehicles
@@ -1222,9 +1235,7 @@ export function BookingDetailPage() {
               </p>
             </div>
             <div>
-              <p className="text-[var(--text-muted)]">
-                {t.bookingV3.detailLabels.routeLabel}
-              </p>
+              <p className="text-[var(--text-muted)]">{t.bookingV3.detailLabels.routeLabel}</p>
               <p className="font-bold text-[var(--text)]">
                 {booking.vehicle_start_location
                   ? `Garage (${booking.vehicle_start_location}) → `
@@ -1333,26 +1344,20 @@ export function BookingDetailPage() {
                 <span className="text-[var(--text-muted)]">
                   {t.bookings.gstAmountLabel} ({booking.gst_rate ?? 0}%)
                 </span>
-                <span className="font-semibold text-[var(--text)]">
-                  {formatINR(finance.gst)}
-                </span>
+                <span className="font-semibold text-[var(--text)]">{formatINR(finance.gst)}</span>
               </div>
             ) : null}
             {finance.separateBookingFee > 0 ? (
               <div className="flex justify-between text-[var(--accent)]">
                 <span>{t.bookingV3.detailLabels.separateNonAdjustableFee}</span>
-                <span className="font-bold">
-                  + {formatINR(finance.separateBookingFee)}
-                </span>
+                <span className="font-bold">+ {formatINR(finance.separateBookingFee)}</span>
               </div>
             ) : null}
             <div className="flex justify-between border-t border-[var(--border)] pt-2 text-sm font-extrabold">
               <span className="text-[var(--text)]">
                 {t.bookingV3.detailLabels.grandTotalPayable}
               </span>
-              <span className="text-[var(--text)]">
-                {formatINR(finance.grandTotalPayable)}
-              </span>
+              <span className="text-[var(--text)]">{formatINR(finance.grandTotalPayable)}</span>
             </div>
           </div>
         </section>
@@ -1363,7 +1368,7 @@ export function BookingDetailPage() {
             <h3 className="font-heading text-sm font-bold text-[var(--text)]">
               {t.bookingV3.sections.paymentHistory} ({sortedPayments.length})
             </h3>
-            {bStatus !== 'cancelled' ? (
+            {bStatus === 'confirmed' ? (
               <button
                 type="button"
                 onClick={() => setPayModalMode('collect')}
@@ -1375,19 +1380,15 @@ export function BookingDetailPage() {
           </div>
 
           {sortedPayments.length === 0 ? (
-            <p className="text-xs text-[var(--text-muted)]">
-              {t.bookings.detail.noPaymentsYet}
-            </p>
+            <p className="text-xs text-[var(--text-muted)]">{t.bookings.detail.noPaymentsYet}</p>
           ) : (
             <div className="space-y-2.5">
               {sortedPayments.map((p) => {
                 const isReversed = p.transaction_status === 'reversed';
                 const isNeg = Number(p.amount) < 0;
                 const cat =
-                  p.category ??
-                  (p.adjusts_bill === false ? 'booking_fee' : 'partial_payment');
-                const alloc =
-                  p.allocation ?? (p.adjusts_bill === false ? 'booking_fee' : 'fare');
+                  p.category ?? (p.adjusts_bill === false ? 'booking_fee' : 'partial_payment');
+                const alloc = p.allocation ?? (p.adjusts_bill === false ? 'booking_fee' : 'fare');
                 return (
                   <div
                     key={p.id}
@@ -1408,14 +1409,10 @@ export function BookingDetailPage() {
                         <p className="text-[var(--text-muted)] tabular-nums">
                           {p.receipt_number ? `${p.receipt_number} · ` : ''}
                           {t.bookings.paymentModes[p.mode]} ·{' '}
-                          {p.paid_at
-                            ? formatDateTimeIST(p.paid_at)
-                            : formatDateDDMMYYYY(p.paid_on)}
+                          {p.paid_at ? formatDateTimeIST(p.paid_at) : formatDateDDMMYYYY(p.paid_on)}
                           {p.reference ? ` · Ref: ${p.reference}` : ''}
                         </p>
-                        {p.note ? (
-                          <p className="text-[var(--text-muted)]">{p.note}</p>
-                        ) : null}
+                        {p.note ? <p className="text-[var(--text-muted)]">{p.note}</p> : null}
                       </div>
                       <div className="text-right tabular-nums">
                         <p
@@ -1478,22 +1475,16 @@ export function BookingDetailPage() {
 
           <div className="grid grid-cols-2 gap-2 rounded-xl bg-[var(--surface-sunken)] p-3 text-xs tabular-nums">
             <div>
-              <p className="text-[var(--text-muted)]">
-                {t.bookingV3.detailLabels.journeyExpenses}
-              </p>
+              <p className="text-[var(--text-muted)]">{t.bookingV3.detailLabels.journeyExpenses}</p>
               <p className="font-extrabold text-[var(--warning)]">
                 {formatINR(totalJourneyExpenses)}
               </p>
             </div>
             <div>
-              <p className="text-[var(--text-muted)]">
-                {t.bookingV3.detailLabels.journeyProfit}
-              </p>
+              <p className="text-[var(--text-muted)]">{t.bookingV3.detailLabels.journeyProfit}</p>
               <p
                 className={`font-extrabold ${
-                  journeyProfit >= 0
-                    ? 'text-[var(--success)]'
-                    : 'text-[var(--danger)]'
+                  journeyProfit >= 0 ? 'text-[var(--success)]' : 'text-[var(--danger)]'
                 }`}
               >
                 {formatINR(journeyProfit)}
@@ -1533,19 +1524,21 @@ export function BookingDetailPage() {
             {t.bookingV3.sections.invoiceReceipts}
           </h3>
           <div className="flex flex-wrap gap-2">
-            <Link
-              to={`/bookings/${booking.id}/bill`}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--primary)] px-4 text-xs font-bold text-[var(--on-primary)]"
-            >
-              <Icon name="bills" size={16} />
-              <span>
-                {activeFinalBill
-                  ? `${activeFinalBill.bill_number} (${t.bookingV3.statuses.invoice[invStatus]})`
-                  : jStatus === 'completed'
-                    ? t.bill.title
-                    : t.bookingV3.actions.downloadConfirmation}
-              </span>
-            </Link>
+            {jStatus === 'completed' && (
+              <Link
+                to={`/bookings/${booking.id}/bill`}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--primary)] px-4 text-xs font-bold text-[var(--on-primary)]"
+              >
+                <Icon name="bills" size={16} />
+                <span>
+                  {activeFinalBill
+                    ? `${activeFinalBill.bill_number} (${t.bookingV3.statuses.invoice[invStatus]})`
+                    : jStatus === 'completed'
+                      ? t.bill.title
+                      : t.bookingV3.actions.downloadConfirmation}
+                </span>
+              </Link>
+            )}
             {bStatus === 'confirmed' ? (
               <button
                 type="button"
@@ -1556,7 +1549,7 @@ export function BookingDetailPage() {
                 <span>{t.bookings.confirmation.shareWhatsappReceipt}</span>
               </button>
             ) : null}
-            {finance.separateBookingFee > 0 ? (
+            {jStatus === 'completed' && finance.separateBookingFee > 0 ? (
               <Link
                 to={`/bookings/${booking.id}/bill?kind=booking_fee`}
                 className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--accent)] bg-[var(--accent-soft)] px-4 text-xs font-bold text-[var(--text)]"
@@ -1584,9 +1577,7 @@ export function BookingDetailPage() {
                   key={log.id}
                   className="rounded-xl border border-[var(--border)] bg-[var(--surface-sunken)] px-3 py-2"
                 >
-                  <p className="font-bold text-[var(--text)]">
-                    {log.action.replace(/_/g, ' ')}
-                  </p>
+                  <p className="font-bold text-[var(--text)]">{log.action.replace(/_/g, ' ')}</p>
                   <p className="text-[var(--text-muted)]">
                     {formatDateTimeIST(log.created_at)}
                     {log.performed_by ? ` · ${log.performed_by}` : ''}
@@ -1626,7 +1617,7 @@ export function BookingDetailPage() {
       <RecordPaymentModal
         open={payModalMode !== null}
         booking={booking}
-        invoiceId={activeFinalBill?.id ?? null}
+        invoiceId={jStatus === 'completed' ? (activeFinalBill?.id ?? null) : null}
         initialMode={payModalMode ?? 'collect'}
         onClose={() => setPayModalMode(null)}
         onSaved={(savedPay) => {
@@ -1644,10 +1635,7 @@ export function BookingDetailPage() {
         onClose={() => setReceiptTarget(null)}
       />
 
-      <BookingConfirmationModal
-        data={confirmDocModal}
-        onClose={() => setConfirmDocModal(null)}
-      />
+      <BookingConfirmationModal data={confirmDocModal} onClose={() => setConfirmDocModal(null)} />
 
       {/* Reverse Payment Modal */}
       <Modal
@@ -1658,7 +1646,8 @@ export function BookingDetailPage() {
       >
         <form onSubmit={(e) => void handleReverseTransaction(e)} className="space-y-3">
           <p className="text-xs text-[var(--text-muted)]">
-            Historical payments are never silently erased. Reversing creates an audited reversal entry and voids the original amount.
+            Historical payments are never silently erased. Reversing creates an audited reversal
+            entry and voids the original amount.
           </p>
           <input
             type="text"
@@ -1844,15 +1833,20 @@ export function BookingDetailPage() {
         </form>
       </Modal>
 
-      <OwnerControls booking={deleteModalOpen?booking:null}
-       onClose={()=>setDeleteModalOpen(false)}
-       onCancelInstead={()=>{setDeleteModalOpen(false);setCancelModalOpen(true)}}
-       onChange={op=>{
-         setDeleteModalOpen(false);
-         showToast({message:mobileText(lang)(op==='delete'?'removed':'changed')});
-         if(op==='delete') navigate('/bookings',{replace:true});
-         else void loadBooking()
-       }}/>
+      <OwnerControls
+        booking={deleteModalOpen ? booking : null}
+        onClose={() => setDeleteModalOpen(false)}
+        onCancelInstead={() => {
+          setDeleteModalOpen(false);
+          setCancelModalOpen(true);
+        }}
+        onChange={(op) => {
+          setDeleteModalOpen(false);
+          showToast({ message: mobileText(lang)(op === 'delete' ? 'removed' : 'changed') });
+          if (op === 'delete') navigate('/bookings', { replace: true });
+          else void loadBooking();
+        }}
+      />
     </Page>
   );
 }

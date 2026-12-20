@@ -1,3 +1,4 @@
+import { lifecycle } from '../i18n/translations';
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { usePreferences } from '../context/PreferencesContext';
@@ -19,14 +20,20 @@ type Preview = {
   booking: BookingWithRelations;
   payments: NonNullable<BookingWithRelations['payments']>;
   expenses: { amount: number; type: ExpenseType; spent_on: string }[];
-  bills: { bill_number: string; status: BillStatus; total_amount: number }[];
+  bills: {
+    id: string;
+    invoice_kind: string;
+    bill_number: string;
+    status: BillStatus;
+    total_amount: number;
+  }[];
   adjustments: { amount: number; adjustment_type: AdjustmentType }[];
   revision: string;
   reference: string;
   fresh: boolean;
   blocked: 'issued' | 'ongoing' | 'pending' | 'linked' | null;
 };
-type Change = 'archive' | 'restore' | 'delete';
+type Change = 'void' | 'archive' | 'restore' | 'delete';
 type Props = {
   booking: BookingWithRelations | null;
   onClose: () => void;
@@ -47,6 +54,7 @@ function Manage({
   const { t, lang } = usePreferences();
   const s = mobileText(lang);
   const { user, signInWithGoogle } = useAuth();
+  const [reviewOnly, setReviewOnly] = useState(false);
   const [stage, setStage] = useState<'menu' | 'archive' | 'review' | 'final'>('menu');
   const [v, preview] = useState<Preview | null>(null),
     [reason, why] = useState(''),
@@ -61,12 +69,21 @@ function Manage({
     panel.current?.closest('.sheet-body')?.scrollTo(0, 0);
     panel.current?.focus({ preventScroll: true });
   }, [stage]);
+  const words = lifecycle(lang);
+  const early = v?.bills.find(
+    (x) =>
+      x.invoice_kind === 'final' &&
+      x.status === 'finalized' &&
+      ['confirmed', 'ongoing'].includes(v.booking.status) &&
+      !v.booking.actual_return_at,
+  );
   const mode = b.archived_at ? 'restore' : 'archive';
   const close = () => {
     if (!lock.current) onClose();
   };
   function reset() {
     setStage('menu');
+    setReviewOnly(false);
     fail('');
     preview(null);
     ticket('');
@@ -94,6 +111,22 @@ function Manage({
           })
         )
           throw new Error(s('pending'));
+      }
+      if (action === 'void' && early && v) {
+        const number = typed.trim();
+        if (number !== early.bill_number || reason.trim().length < 5 || reason.length > 300)
+          throw Error(words.number + ' ' + words.reason);
+        const { data, error } = await supabase.rpc('void_early_invoice_v7', {
+          p_booking: b.id,
+          p_bill: early.id,
+          p_number: number,
+          p_reason: reason,
+          p_revision: v.revision,
+        });
+        if (error || data !== early.id) throw Error(error?.message || s('uncertain'));
+        await invalidateTripReads(user.id);
+        onChange('void');
+        return;
       }
       const { data, error: e } = await supabase.rpc('booking_controls_v5', {
         p_booking: b.id,
@@ -164,6 +197,18 @@ function Manage({
         </p>
         {stage === 'menu' && (
           <>
+            {['confirmed', 'ongoing'].includes(b.status) && (
+              <button
+                disabled={busy}
+                onClick={() => {
+                  setReviewOnly(true);
+                  void run('preview');
+                }}
+              >
+                <Icon name="bills" />
+                {words.review}
+              </button>
+            )}
             {b.status !== 'cancelled' && b.status !== 'completed' && (
               <button disabled={busy} onClick={onCancelInstead}>
                 <Icon name="x" />
@@ -173,13 +218,17 @@ function Manage({
                 </span>
               </button>
             )}
-            <button disabled={busy} onClick={() => setStage('archive')}>
-              <Icon name={mode} />
-              <span>
-                {s(mode)}
-                <small>{s(mode === 'archive' ? 'archiveHint' : 'restoreHint')}</small>
-              </span>
-            </button>
+            {mode === 'archive' && !['completed', 'cancelled'].includes(b.status) ? (
+              <p>{words.archive}</p>
+            ) : (
+              <button disabled={busy} onClick={() => setStage('archive')}>
+                <Icon name={mode} />
+                <span>
+                  {s(mode)}
+                  <small>{s(mode === 'archive' ? 'archiveHint' : 'restoreHint')}</small>
+                </span>
+              </button>
+            )}
             <button disabled={busy} className="risk" onClick={() => run('preview')}>
               <Icon name="trash" />
               <span>
@@ -258,7 +307,49 @@ function Manage({
                     </p>
                   ))}
                 </div>
-                {v.blocked ? (
+                {early && (
+                  <>
+                    <p>{words.end}</p>
+                    {Number(early.total_amount) !== bookingTotal(current) && (
+                      <p role="alert">{words.gap}</p>
+                    )}
+                    {v.fresh ? (
+                      <>
+                        <label>
+                          {words.reason}
+                          <input
+                            maxLength={300}
+                            value={reason}
+                            onChange={(e) => why(e.target.value)}
+                          />
+                        </label>
+                        <label>
+                          {words.number}
+                          <input
+                            autoComplete="off"
+                            placeholder={early.bill_number}
+                            value={typed}
+                            onChange={(e) => type(e.target.value)}
+                          />
+                        </label>
+                      </>
+                    ) : (
+                      <p>{s('verify')}</p>
+                    )}
+                    <button
+                      className="commit"
+                      disabled={
+                        busy ||
+                        (v.fresh &&
+                          (typed.trim() !== early.bill_number || reason.trim().length < 5))
+                      }
+                      onClick={() => run(v.fresh ? 'void' : 'verify')}
+                    >
+                      {v.fresh ? words.void + ' · ' + early.bill_number : s('google')}
+                    </button>
+                  </>
+                )}
+                {early || reviewOnly ? null : v.blocked ? (
                   <p role="alert">{s(v.blocked)}</p>
                 ) : !v.fresh ? (
                   <>

@@ -1,5 +1,5 @@
-import {CancelBookingModal} from '../components/CancelBookingModal';
-import {mobileText} from '../i18n/translations';
+import { CancelBookingModal } from '../components/CancelBookingModal';
+import { mobileText } from '../i18n/translations';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BookingStatusBadge } from '../components/BookingStatusBadge';
@@ -23,10 +23,7 @@ import {
   resolveIndependentBookingStatus,
   resolveIndependentJourneyStatus,
 } from '../lib/customerBalance';
-import {
-  extractWholeDayDates,
-  formatTripDateSpan,
-} from '../lib/dateRangeIst';
+import { extractWholeDayDates, formatTripDateSpan } from '../lib/dateRangeIst';
 import { formatINR, formatTimeIST, toISTDateInput } from '../lib/format';
 import { supabase } from '../lib/supabase';
 import type { BookingWithRelations } from '../types/database';
@@ -57,10 +54,7 @@ const FILTER_TABS: FilterTab[] = [
 ];
 
 function customerInitials(name?: string | null): string {
-  const parts = (name ?? '')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
+  const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return 'SB';
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
@@ -70,10 +64,11 @@ const BOOKING_LIST_SELECT =
   '*, booking_vehicles(*,vehicle:vehicles(id,name,reg_number,color)), vehicle:vehicles(id, name, reg_number, color, fuel_type), customer:customers(id, name, phone, address, gstin), payments(*)';
 
 export function BookingsPage() {
-  const { t,lang } = usePreferences(); const [shown,show]=useState(30);
+  const { t, lang } = usePreferences();
+  const [shown, show] = useState(30);
   const { showToast } = useToast();
   const navigate = useNavigate();
-  const [searchParams,setParams] = useSearchParams();
+  const [searchParams, setParams] = useSearchParams();
 
   const initialStatus = searchParams.get('status') as FilterTab | null;
 
@@ -83,21 +78,17 @@ export function BookingsPage() {
   const [statusFilter, setStatusFilter] = useState<FilterTab>(
     initialStatus && FILTER_TABS.includes(initialStatus) ? initialStatus : 'all',
   );
-  const [search, setSearch] = useState(searchParams.get('q')??'');
+  const [search, setSearch] = useState(searchParams.get('q') ?? '');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [vehicleFilter, setVehicleFilter] = useState<string>('all');
   const [sortBy, setSortBy] = useState<SortOption>('newest');
 
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
-  const [startTripTarget, setStartTripTarget] =
-    useState<BookingWithRelations | null>(null);
-  const [actionSheetBooking, setActionSheetBooking] =
-    useState<BookingWithRelations | null>(null);
-  const [deleteTarget, setDeleteTarget] =
-    useState<BookingWithRelations | null>(null);
-  const [payModalTarget, setPayModalTarget] =
-    useState<BookingWithRelations | null>(null);
+  const [startTripTarget, setStartTripTarget] = useState<BookingWithRelations | null>(null);
+  const [actionSheetBooking, setActionSheetBooking] = useState<BookingWithRelations | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<BookingWithRelations | null>(null);
+  const [payModalTarget, setPayModalTarget] = useState<BookingWithRelations | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const todayYmd = useMemo(() => toISTDateInput(), []);
   const [swipedId, setSwipedId] = useState<string | null>(null);
@@ -110,7 +101,10 @@ export function BookingsPage() {
     setLoading(true);
     setError(null);
     try {
-      const bRes = await supabase.from('bookings').select(BOOKING_LIST_SELECT).order('start_at',{ascending:false});
+      const bRes = await supabase
+        .from('bookings')
+        .select(BOOKING_LIST_SELECT)
+        .order('start_at', { ascending: false });
       if (bRes.error) {
         setError(bRes.error.message);
       } else {
@@ -134,9 +128,10 @@ export function BookingsPage() {
   const vehicleOptions = useMemo(() => {
     const map = new Map<string, { id: string; label: string; color: string }>();
     for (const b of bookings) {
-      for(const x of b.booking_vehicles??[]){
-       const v=x.vehicle
-       if(v)map.set(v.id,{id:v.id,label:v.name+' ('+v.reg_number+')',color:v.color})
+      for (const x of b.booking_vehicles ?? []) {
+        const v = x.vehicle;
+        if (v)
+          map.set(v.id, { id: v.id, label: v.name + ' (' + v.reg_number + ')', color: v.color });
       }
       if (b.vehicle && !map.has(b.vehicle.id)) {
         map.set(b.vehicle.id, {
@@ -151,7 +146,8 @@ export function BookingsPage() {
 
   const counts = useMemo(() => {
     const map: Record<FilterTab, number> = {
-      all: 0, archived:0,
+      all: 0,
+      archived: 0,
       today: 0,
       confirmed: 0,
       ongoing: 0,
@@ -161,7 +157,10 @@ export function BookingsPage() {
       cancelled: 0,
     };
     for (const b of bookings) {
-      if(b.archived_at){map.archived++;continue}
+      if (b.archived_at) {
+        map.archived++;
+        continue;
+      }
       map.all++;
       const bStatus = resolveIndependentBookingStatus(b);
       const jStatus = resolveIndependentJourneyStatus(b);
@@ -174,7 +173,7 @@ export function BookingsPage() {
         else if (jStatus === 'completed') map.completed += 1;
         else map.confirmed += 1;
         if (toISTDateInput(b.start_at) === todayYmd) map.today += 1;
-        if (bookingBalance(b) > 0) map.pending += 1;
+        if (jStatus === 'completed' && bookingBalance(b) > 0) map.pending += 1;
       }
     }
     return map;
@@ -183,12 +182,17 @@ export function BookingsPage() {
   const filteredBookings = useMemo(() => {
     const q = search.trim().toLowerCase();
     const list = bookings.filter((b) => {
-      if(Boolean(b.archived_at)!==(statusFilter==='archived'))return false;
+      if (Boolean(b.archived_at) !== (statusFilter === 'archived')) return false;
       const bStatus = resolveIndependentBookingStatus(b);
       const jStatus = resolveIndependentJourneyStatus(b);
 
       if (statusFilter === 'pending') {
-        if (bStatus === 'cancelled' || bStatus === 'draft' || bookingBalance(b) <= 0) {
+        if (
+          jStatus !== 'completed' ||
+          bStatus === 'cancelled' ||
+          bStatus === 'draft' ||
+          bookingBalance(b) <= 0
+        ) {
           return false;
         }
       } else if (statusFilter === 'draft') {
@@ -207,15 +211,16 @@ export function BookingsPage() {
         if (bStatus !== 'confirmed' || jStatus !== 'completed') return false;
       }
 
-      if (vehicleFilter !== 'all' && b.vehicle_id !== vehicleFilter && !b.booking_vehicles?.some(v=>v.vehicle_id===vehicleFilter)) {
+      if (
+        vehicleFilter !== 'all' &&
+        b.vehicle_id !== vehicleFilter &&
+        !b.booking_vehicles?.some((v) => v.vehicle_id === vehicleFilter)
+      ) {
         return false;
       }
 
       if (fromDate || toDate) {
-        const { journeyYmd, returnYmd } = extractWholeDayDates(
-          b.start_at,
-          b.end_at,
-        );
+        const { journeyYmd, returnYmd } = extractWholeDayDates(b.start_at, b.end_at);
         if (fromDate && returnYmd < fromDate) return false;
         if (toDate && journeyYmd > toDate) return false;
       }
@@ -226,7 +231,8 @@ export function BookingsPage() {
         b.customer?.name,
         b.customer?.phone,
         b.vehicle?.name,
-        b.vehicle?.reg_number,...(b.booking_vehicles??[]).flatMap(v=>[v.vehicle?.name,v.vehicle?.reg_number]),
+        b.vehicle?.reg_number,
+        ...(b.booking_vehicles ?? []).flatMap((v) => [v.vehicle?.name, v.vehicle?.reg_number]),
         b.pickup,
         b.drop_place,
         ...(Array.isArray(b.via_stops) ? b.via_stops : []),
@@ -250,9 +256,7 @@ export function BookingsPage() {
 
   const selectedBooking = useMemo(() => {
     if (filteredBookings.length === 0) return null;
-    return (
-      filteredBookings.find((b) => b.id === selectedId) ?? filteredBookings[0]
-    );
+    return filteredBookings.find((b) => b.id === selectedId) ?? filteredBookings[0];
   }, [filteredBookings, selectedId]);
 
   const activeFiltersCount =
@@ -262,7 +266,7 @@ export function BookingsPage() {
     (sortBy !== 'newest' ? 1 : 0);
 
   function getTabLabel(tab: FilterTab): string {
-    if(tab==='archived')return mobileText(lang)('archived');
+    if (tab === 'archived') return mobileText(lang)('archived');
     if (tab === 'all') return t.bookings.allStatuses;
     if (tab === 'today') return t.bookingV3.statuses.operational.today_journey;
     if (tab === 'draft') return t.bookingV3.statuses.booking.draft;
@@ -270,8 +274,8 @@ export function BookingsPage() {
     return t.customers.statuses[tab];
   }
 
-  const [cancelTarget,setCancelTarget]=useState<BookingWithRelations|null>(null);
-  const s=mobileText(lang);
+  const [cancelTarget, setCancelTarget] = useState<BookingWithRelations | null>(null);
+  const s = mobileText(lang);
   const topActions = (
     <div className="flex items-center gap-1.5">
       <Link
@@ -294,11 +298,7 @@ export function BookingsPage() {
   );
 
   return (
-    <Page
-      title={t.pages.bookings.title}
-      className="journey-reservations"
-      actions={topActions}
-    >
+    <Page title={t.pages.bookings.title} className="journey-reservations" actions={topActions}>
       <OfflineSyncBanner onSynced={() => void loadBookings()} />
 
       {bookings.length > 0 ? (
@@ -313,7 +313,17 @@ export function BookingsPage() {
               <input
                 type="search"
                 value={search}
-                onChange={(e) => {setSearch(e.target.value);setParams(prev=>{if(e.target.value)prev.set("q",e.target.value);else prev.delete("q");return prev},{replace:true})}}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setParams(
+                    (prev) => {
+                      if (e.target.value) prev.set('q', e.target.value);
+                      else prev.delete('q');
+                      return prev;
+                    },
+                    { replace: true },
+                  );
+                }}
                 aria-label={t.bookings.searchPlaceholder}
                 placeholder={t.bookings.searchShort}
                 className="min-h-[46px] w-full rounded-full border border-[var(--border)] bg-[var(--surface)] pr-14 pl-10 text-base text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
@@ -321,7 +331,16 @@ export function BookingsPage() {
               {search ? (
                 <button
                   type="button"
-                  onClick={() => {setSearch('');setParams(prev=>{prev.delete('q');return prev},{replace:true})}}
+                  onClick={() => {
+                    setSearch('');
+                    setParams(
+                      (prev) => {
+                        prev.delete('q');
+                        return prev;
+                      },
+                      { replace: true },
+                    );
+                  }}
                   aria-label={t.common.clear}
                   className="absolute top-1/2 right-1 inline-flex min-h-[44px] min-w-[44px] -translate-y-1/2 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--surface-sunken)]"
                 >
@@ -332,7 +351,8 @@ export function BookingsPage() {
 
             <button
               type="button"
-              aria-label={t.common.filter} onClick={() => setFilterSheetOpen(true)}
+              aria-label={t.common.filter}
+              onClick={() => setFilterSheetOpen(true)}
               className={`inline-flex min-h-[46px] shrink-0 items-center gap-2 rounded-full border px-3.5 text-sm font-semibold transition active:scale-[0.97] ${
                 activeFiltersCount > 0
                   ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text)]'
@@ -356,7 +376,18 @@ export function BookingsPage() {
                 <button
                   key={key}
                   type="button"
-                  aria-pressed={active} onClick={() => {show(30);setStatusFilter(key);setParams(prev=>{prev.set('status',key);return prev},{replace:true})}}
+                  aria-pressed={active}
+                  onClick={() => {
+                    show(30);
+                    setStatusFilter(key);
+                    setParams(
+                      (prev) => {
+                        prev.set('status', key);
+                        return prev;
+                      },
+                      { replace: true },
+                    );
+                  }}
                   className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition active:scale-[0.97] ${
                     active
                       ? 'border-[var(--accent)] bg-[var(--accent)] font-bold text-[var(--on-accent)] shadow-xs'
@@ -372,7 +403,17 @@ export function BookingsPage() {
         </div>
       ) : null}
 
-      {counts.archived>0&&statusFilter==='pending'&&<button className="archive-link" onClick={()=>{setStatusFilter('archived');setParams({status:'archived'},{replace:true})}}>{s('dueHint')} · {s('archived')} ({counts.archived})</button>}
+      {counts.archived > 0 && statusFilter === 'pending' && (
+        <button
+          className="archive-link"
+          onClick={() => {
+            setStatusFilter('archived');
+            setParams({ status: 'archived' }, { replace: true });
+          }}
+        >
+          {s('dueHint')} · {s('archived')} ({counts.archived})
+        </button>
+      )}
       {loading ? (
         <LoadingState variant="bookings" />
       ) : error ? (
@@ -396,7 +437,8 @@ export function BookingsPage() {
             setVehicleFilter('all');
             setFromDate('');
             setToDate('');
-            setSearch('');setParams({},{replace:true});
+            setSearch('');
+            setParams({}, { replace: true });
             setSortBy('newest');
           }}
         />
@@ -404,13 +446,12 @@ export function BookingsPage() {
         <div className="grid gap-5 min-[840px]:grid-cols-12 min-[840px]:items-start">
           {/* Bookings List Column */}
           <div className="min-w-0 space-y-3 min-[840px]:col-span-7">
-            {filteredBookings.slice(0,shown).map((booking, idx) => {
+            {filteredBookings.slice(0, shown).map((booking, idx) => {
               const total = bookingTotal(booking);
               const received = bookingReceived(booking);
               const balance = bookingBalance(booking);
               const isFullyPaid = bookingFullyPaid(booking);
-              const isCancelledRetained =
-                booking.status === 'cancelled' && received > 0;
+              const isCancelledRetained = booking.status === 'cancelled' && received > 0;
               const isSwiped = swipedId === booking.id;
               const isSelected = selectedBooking?.id === booking.id;
 
@@ -420,13 +461,15 @@ export function BookingsPage() {
                     {/* Swipe-to-reveal Edit / Delete tray (mobile touch gesture) */}
                     {isSwiped ? (
                       <div className="flex items-center justify-end gap-2 bg-[var(--surface-sunken)] px-3 py-2">
-                        <Link
-                          to={`/bookings/${booking.id}/edit`}
-                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 text-xs font-bold text-[var(--text)]"
-                        >
-                          <Icon name="edit" size={16} />
-                          <span>{t.common.edit}</span>
-                        </Link>
+                        {!['cancelled', 'completed'].includes(booking.status) && (
+                          <Link
+                            to={`/bookings/${booking.id}/edit`}
+                            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 text-xs font-bold text-[var(--text)]"
+                          >
+                            <Icon name="edit" size={16} />
+                            <span>{t.common.edit}</span>
+                          </Link>
+                        )}
                         <button
                           type="button"
                           onClick={() => setDeleteTarget(booking)}
@@ -438,9 +481,14 @@ export function BookingsPage() {
                       </div>
                     ) : null}
 
-                    <article data-trip
+                    <article
+                      data-trip
                       onTouchStart={(e) => {
-                        if(e.touches.length!==1){window.clearTimeout(longPressRef.current??undefined);touchStartRef.current=null;return}
+                        if (e.touches.length !== 1) {
+                          window.clearTimeout(longPressRef.current ?? undefined);
+                          touchStartRef.current = null;
+                          return;
+                        }
                         touchStartRef.current = {
                           x: e.touches[0].clientX,
                           y: e.touches[0].clientY,
@@ -462,7 +510,10 @@ export function BookingsPage() {
                           touchStartRef.current = null;
                         }
                       }}
-                      onTouchCancel={()=>{touchStartRef.current=null;window.clearTimeout(longPressRef.current??undefined)}}
+                      onTouchCancel={() => {
+                        touchStartRef.current = null;
+                        window.clearTimeout(longPressRef.current ?? undefined);
+                      }}
                       onTouchEnd={() => {
                         if (longPressRef.current) {
                           window.clearTimeout(longPressRef.current);
@@ -484,24 +535,27 @@ export function BookingsPage() {
                         const pStat = bookingFinance(booking).paymentStatus;
                         const routeText = [
                           booking.pickup,
-                          ...(Array.isArray(booking.via_stops)
-                            ? booking.via_stops
-                            : []),
+                          ...(Array.isArray(booking.via_stops) ? booking.via_stops : []),
                           booking.drop_place,
                         ]
                           .filter(Boolean)
                           .join(' → ');
                         const hasTripAction =
-                          bStat !== 'draft' && booking.status !== 'cancelled' &&
+                          bStat !== 'draft' &&
+                          booking.status !== 'cancelled' &&
                           (booking.status === 'confirmed' ||
                             booking.status === 'enquiry' ||
                             booking.status === 'ongoing');
                         const hasPayAction =
-                          bStat!=='draft' && booking.status !== 'cancelled' && balance > 0;
+                          bStat !== 'draft' && booking.status !== 'cancelled' && balance > 0;
 
                         return (
                           <div className="trip-inner">
-                            <div className="agenda-date"><Icon name="clock" size={16}/>{formatTimeIST(booking.start_at)} <span>{formatTripDateSpan(booking.start_at,booking.end_at)}</span></div>
+                            <div className="agenda-date">
+                              <Icon name="clock" size={16} />
+                              {formatTimeIST(booking.start_at)}{' '}
+                              <span>{formatTripDateSpan(booking.start_at, booking.end_at)}</span>
+                            </div>
                             {/* Header: Initials Avatar + Customer/Booking/Vehicle + Status + More */}
                             <div className="flex items-center gap-2.5">
                               <Link
@@ -549,9 +603,7 @@ export function BookingsPage() {
                                         {booking.booking_number}
                                       </span>
                                     ) : null}
-                                    {booking.booking_number && booking.vehicle?.name
-                                      ? ' | '
-                                      : ''}
+                                    {booking.booking_number && booking.vehicle?.name ? ' | ' : ''}
                                     <span className="font-semibold text-[var(--text)]">
                                       {booking.vehicle?.name ?? '—'}
                                     </span>
@@ -584,10 +636,7 @@ export function BookingsPage() {
                             ) : null}
 
                             {/* Compact Single-Row Route + Date Strip */}
-                            <Link
-                              to={`/bookings/${booking.id}`}
-                              className="trip-route"
-                            >
+                            <Link to={`/bookings/${booking.id}`} className="trip-route">
                               <span className="flex min-w-0 flex-1 items-center gap-1 font-bold text-[var(--text)]">
                                 <Icon
                                   name="mapPin"
@@ -744,9 +793,7 @@ export function BookingsPage() {
                                 {hasTripAction || hasPayAction ? (
                                   <div
                                     className={`grid gap-2 ${
-                                      hasTripAction && hasPayAction
-                                        ? 'grid-cols-2'
-                                        : 'grid-cols-1'
+                                      hasTripAction && hasPayAction ? 'grid-cols-2' : 'grid-cols-1'
                                     }`}
                                   >
                                     {booking.status === 'confirmed' ||
@@ -764,9 +811,7 @@ export function BookingsPage() {
                                     ) : booking.status === 'ongoing' ? (
                                       <button
                                         type="button"
-                                        onClick={() =>
-                                          navigate(`/bookings/${booking.id}/settle`)
-                                        }
+                                        onClick={() => navigate(`/bookings/${booking.id}/settle`)}
                                         className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full bg-[var(--success)] px-3 text-xs font-bold text-[var(--on-success)] shadow-xs transition active:scale-[0.97] sm:text-sm"
                                       >
                                         <Icon name="check" size={16} />
@@ -792,13 +837,15 @@ export function BookingsPage() {
                                 ) : null}
 
                                 <div className="flex flex-wrap gap-2">
-                                  <Link
-                                    to={`/bookings/${booking.id}/bill`}
-                                    className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 text-xs font-semibold text-[var(--text)] transition active:scale-[0.97] hover:border-[var(--accent)]"
-                                  >
-                                    <Icon name="bills" size={16} />
-                                    <span>{t.bookings.detail.billButton}</span>
-                                  </Link>
+                                  {booking.status === 'completed' && (
+                                    <Link
+                                      to={`/bookings/${booking.id}/bill`}
+                                      className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 text-xs font-semibold text-[var(--text)] transition active:scale-[0.97] hover:border-[var(--accent)]"
+                                    >
+                                      <Icon name="bills" size={16} />
+                                      <span>{t.bookings.detail.billButton}</span>
+                                    </Link>
+                                  )}
 
                                   <Link
                                     to={`/bookings/${booking.id}`}
@@ -818,7 +865,12 @@ export function BookingsPage() {
                 </StaggerItem>
               );
             })}
-            {filteredBookings.length>shown&&<button className="sb-action w-full" onClick={()=>show(shown+30)}>{lang==='hi'?'और देखें':lang==='hinglish'?'Aur dekhein':'Show more'} · {shown} / {filteredBookings.length}</button>}
+            {filteredBookings.length > shown && (
+              <button className="sb-action w-full" onClick={() => show(shown + 30)}>
+                {lang === 'hi' ? 'और देखें' : lang === 'hinglish' ? 'Aur dekhein' : 'Show more'} ·{' '}
+                {shown} / {filteredBookings.length}
+              </button>
+            )}
           </div>
 
           {/* 840px+ Master-Detail Live Preview Pane */}
@@ -888,7 +940,7 @@ export function BookingsPage() {
                 >
                   {t.calendar.openBooking}
                 </Link>
-                {selectedBooking.status !== 'cancelled' ? (
+                {selectedBooking.status === 'completed' ? (
                   <Link
                     to={`/bookings/${selectedBooking.id}/bill`}
                     className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-sunken)] px-3.5 text-xs font-semibold text-[var(--text)]"
@@ -897,13 +949,15 @@ export function BookingsPage() {
                     <span>{t.bookings.detail.billButton}</span>
                   </Link>
                 ) : null}
-                <Link
-                  to={`/bookings/${selectedBooking.id}/edit`}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 text-xs font-semibold text-[var(--text)]"
-                >
-                  <Icon name="edit" size={16} />
-                  <span>{t.common.edit}</span>
-                </Link>
+                {!['cancelled', 'completed'].includes(selectedBooking.status) && (
+                  <Link
+                    to={`/bookings/${selectedBooking.id}/edit`}
+                    className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 text-xs font-semibold text-[var(--text)]"
+                  >
+                    <Icon name="edit" size={16} />
+                    <span>{t.common.edit}</span>
+                  </Link>
+                )}
               </div>
             </aside>
           ) : null}
@@ -1054,19 +1108,21 @@ export function BookingsPage() {
               <Icon name="bookings" size={18} />
               <span>{t.calendar.openBooking}</span>
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                const id = actionSheetBooking.id;
-                setActionSheetBooking(null);
-                navigate(`/bookings/${id}/edit`);
-              }}
-              className="flex min-h-[48px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold text-[var(--text)] hover:bg-[var(--surface-sunken)]"
-            >
-              <Icon name="edit" size={18} />
-              <span>{t.bookings.detail.editButton}</span>
-            </button>
-            {actionSheetBooking.status !== 'cancelled' ? (
+            {!['completed', 'cancelled'].includes(actionSheetBooking.status) && (
+              <button
+                type="button"
+                onClick={() => {
+                  const id = actionSheetBooking.id;
+                  setActionSheetBooking(null);
+                  navigate(`/bookings/${id}/edit`);
+                }}
+                className="flex min-h-[48px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold text-[var(--text)] hover:bg-[var(--surface-sunken)]"
+              >
+                <Icon name="edit" size={18} />
+                <span>{t.bookings.detail.editButton}</span>
+              </button>
+            )}
+            {actionSheetBooking.status === 'completed' ? (
               <button
                 type="button"
                 onClick={() => {
@@ -1100,22 +1156,33 @@ export function BookingsPage() {
         booking={startTripTarget}
         onClose={() => setStartTripTarget(null)}
         onStarted={(updates) => {
-          setBookings((prev) =>
-            prev.map((b) => (b.id === updates.id ? { ...b, ...updates } : b)),
-          );
+          setBookings((prev) => prev.map((b) => (b.id === updates.id ? { ...b, ...updates } : b)));
           showToast({ message: t.bookings.startTripModal.confirmButton });
         }}
       />
 
-      <OwnerControls booking={deleteTarget} onClose={()=>setDeleteTarget(null)}
-        onCancelInstead={()=>{setCancelTarget(deleteTarget);setDeleteTarget(null)}}
-        onChange={op=>{
-          setDeleteTarget(null);setSwipedId(null);
-          showToast({message:s(op==='delete'?'removed':'changed')});
-          void loadBookings()
-        }}/>
-      <CancelBookingModal booking={cancelTarget} onClose={()=>setCancelTarget(null)}
-        onCancelled={()=>{setCancelTarget(null);void loadBookings()}}/>
+      <OwnerControls
+        booking={deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onCancelInstead={() => {
+          setCancelTarget(deleteTarget);
+          setDeleteTarget(null);
+        }}
+        onChange={(op) => {
+          setDeleteTarget(null);
+          setSwipedId(null);
+          showToast({ message: s(op === 'delete' ? 'removed' : 'changed') });
+          void loadBookings();
+        }}
+      />
+      <CancelBookingModal
+        booking={cancelTarget}
+        onClose={() => setCancelTarget(null)}
+        onCancelled={() => {
+          setCancelTarget(null);
+          void loadBookings();
+        }}
+      />
 
       <RecordPaymentModal
         open={Boolean(payModalTarget)}

@@ -14,6 +14,8 @@ try {
     if (m.type() === 'error') console.log(m.text().slice(0, 145));
   });
   const user = { id: 'owner1', email: 'test@example.com', app_metadata: {}, user_metadata: {} };
+  await p.addInitScript(() => localStorage.setItem('sb.setup.v1.owner1', 'done'));
+  let invoiceRequests = 0;
   await p.addInitScript(
     (user) =>
       localStorage.setItem(
@@ -107,6 +109,8 @@ try {
   await p.route('https://**/*', (r) => {
     const url = new URL(r.request().url());
     const tab = url.pathname.split('/').pop();
+    if (tab === 'get_or_create_bill_for_booking' || tab === 'finalize_and_print_bill')
+      invoiceRequests++;
     let data = tables[tab] ?? [];
     if (r.request().headers().accept?.includes('object') && Array.isArray(data))
       data = data[0] ?? null;
@@ -163,6 +167,7 @@ try {
   assert.equal(input.bookingRow.start_at, '2028-03-15T00:00:00+05:30');
   assert.equal(input.bookingRow.estimated_km, 250);
   assert.equal(input.bookingRow.pickup, 'Ayodhya');
+  assert.equal(invoiceRequests, 0, 'Confirmation must never request an invoice');
   const cache = await p.evaluate(async () => {
     const vault = await import('/src/lib/localVault.ts');
     await vault.storeLocal('test', { name: 'Fixture' });

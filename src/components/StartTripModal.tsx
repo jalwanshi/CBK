@@ -1,3 +1,4 @@
+import { lifecycle } from '../i18n/translations';
 import { tripAction } from '../lib/offlineSync';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Modal } from './Modal';
@@ -24,7 +25,7 @@ interface StartTripModalProps {
 }
 
 export function StartTripModal({ booking, onClose, onStarted }: StartTripModalProps) {
-  const { t } = usePreferences();
+  const { t, lang } = usePreferences();
   const [startDate, setStartDate] = useState(() => toISTDateInput());
   const [startTime, setStartTime] = useState(
     () => extractIstTimeHHMM(new Date().toISOString()) || '08:00',
@@ -65,6 +66,15 @@ export function StartTripModal({ booking, onClose, onStarted }: StartTripModalPr
     const startedAt =
       startDate && startTime ? `${startDate}T${startTime}:00+05:30` : new Date().toISOString();
 
+    if (
+      booking.status !== 'confirmed' ||
+      booking.archived_at ||
+      !Number.isFinite(Date.parse(startedAt)) ||
+      Date.parse(startedAt) > Date.now()
+    ) {
+      setError(lifecycle(lang).time);
+      return;
+    }
     setSaving(true);
     try {
       const queued = await tripAction(

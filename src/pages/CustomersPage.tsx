@@ -21,18 +21,9 @@ import {
   resolveIndependentJourneyStatus,
 } from '../lib/customerBalance';
 import { fromPaise, toPaise } from '../lib/fare';
-import {
-  formatDateDDMMYYYY,
-  formatINR,
-  normalizePhoneInput,
-  toTelHref,
-} from '../lib/format';
+import { formatDateDDMMYYYY, formatINR, normalizePhoneInput, toTelHref } from '../lib/format';
 import { supabase } from '../lib/supabase';
-import type {
-  BookingWithRelations,
-  Customer,
-  PaymentSummary,
-} from '../types/database';
+import type { BookingWithRelations, Customer, PaymentSummary } from '../types/database';
 
 interface CustomerFormState {
   name: string;
@@ -90,10 +81,7 @@ export function CustomersPage() {
     try {
       const [custRes, bookRes] = await Promise.all([
         supabase.from('customers').select('*').order('name', { ascending: true }),
-        supabase
-          .from('bookings')
-          .select(BOOKING_SELECT)
-          .order('start_at', { ascending: false }),
+        supabase.from('bookings').select(BOOKING_SELECT).order('start_at', { ascending: false }),
       ]);
 
       if (custRes.error) {
@@ -191,9 +179,7 @@ export function CustomersPage() {
 
     if (phone) {
       const dup = customers.find(
-        (c) =>
-          c.id !== editing?.id &&
-          normalizePhoneInput(c.phone ?? '') === phone,
+        (c) => c.id !== editing?.id && normalizePhoneInput(c.phone ?? '') === phone,
       );
       if (dup) {
         setFormError(`${dup.name} (${dup.phone})`);
@@ -268,9 +254,7 @@ export function CustomersPage() {
           setFormError(insertError?.message ?? 'Save failed');
           return;
         }
-        setCustomers((prev) =>
-          [...prev, data!].sort((a, b) => a.name.localeCompare(b.name)),
-        );
+        setCustomers((prev) => [...prev, data!].sort((a, b) => a.name.localeCompare(b.name)));
       }
       setModalOpen(false);
     } finally {
@@ -279,7 +263,7 @@ export function CustomersPage() {
   }
 
   const historyBookings = useMemo(
-    () => (historyCustomer ? bookingsByCustomer.get(historyCustomer.id) ?? [] : []),
+    () => (historyCustomer ? (bookingsByCustomer.get(historyCustomer.id) ?? []) : []),
     [historyCustomer, bookingsByCustomer],
   );
 
@@ -306,13 +290,13 @@ export function CustomersPage() {
 
       const fin = bookingFinance(b);
       if (bStatus !== 'cancelled') {
-        totalBilledP += toPaise(fin.grandTotalPayable);
+        if (jStatus === 'completed') totalBilledP += toPaise(fin.grandTotalPayable);
         bookingFeesP += toPaise(fin.separateBookingFee);
       }
       adjustableAdvancesP += toPaise(fin.adjustableFarePayments);
       totalPaymentsP += toPaise(fin.netPaymentsReceived);
       refundsP += toPaise(fin.refundsTotal);
-      outstandingP += toPaise(fin.totalOutstanding);
+      if (jStatus === 'completed') outstandingP += toPaise(fin.totalOutstanding);
 
       for (const p of b.payments ?? []) {
         if (p.transaction_status === 'reversed' || p.transaction_status === 'failed') {
@@ -322,9 +306,7 @@ export function CustomersPage() {
       }
     }
 
-    allPayments.sort((a, b) =>
-      (b.payment.paid_on ?? '').localeCompare(a.payment.paid_on ?? ''),
-    );
+    allPayments.sort((a, b) => (b.payment.paid_on ?? '').localeCompare(a.payment.paid_on ?? ''));
 
     return {
       totalBookings: historyBookings.length,
@@ -348,9 +330,7 @@ export function CustomersPage() {
       `${t.bookingV3.reports.bookedValue}: ${formatINR(ledgerStats.totalBilled)}`,
       `${t.bookingV3.reports.cashReceived}: ${formatINR(ledgerStats.totalPayments)}`,
       `${t.bookingV3.reports.receivables}: ${formatINR(ledgerStats.outstanding)}`,
-      profile?.upi_id && ledgerStats.outstanding > 0
-        ? `UPI: ${profile.upi_id}`
-        : '',
+      profile?.upi_id && ledgerStats.outstanding > 0 ? `UPI: ${profile.upi_id}` : '',
     ]
       .filter(Boolean)
       .join('\n');
@@ -420,7 +400,9 @@ export function CustomersPage() {
         <div className="grid gap-4 sm:grid-cols-2">
           {filteredCustomers.map((customer) => {
             const custBookings = bookingsByCustomer.get(customer.id) ?? [];
-            const pending = customerPendingBalance(custBookings);
+            const pending = customerPendingBalance(
+              custBookings.filter((b) => b.status === 'completed'),
+            );
             const telHref = toTelHref(customer.phone);
 
             return (
@@ -442,9 +424,7 @@ export function CustomersPage() {
                         {customer.phone ? (
                           <p className="font-mono text-sm text-[var(--text-muted)]">
                             {customer.phone}
-                            {customer.alternate_phone
-                              ? ` · ${customer.alternate_phone}`
-                              : ''}
+                            {customer.alternate_phone ? ` · ${customer.alternate_phone}` : ''}
                           </p>
                         ) : null}
                         {customer.address ? (
@@ -461,9 +441,7 @@ export function CustomersPage() {
                   </div>
 
                   <div className="flex items-center justify-between rounded-xl bg-[var(--surface-sunken)] px-3 py-2 text-sm tabular-nums">
-                    <span className="text-[var(--text-muted)]">
-                      {t.customers.pendingBalance}
-                    </span>
+                    <span className="text-[var(--text-muted)]">{t.customers.pendingBalance}</span>
                     <span
                       className={`font-bold ${
                         pending > 0
@@ -566,10 +544,7 @@ export function CustomersPage() {
             </div>
 
             <div className="space-y-1">
-              <label
-                htmlFor="c-alt-phone"
-                className="block text-sm font-medium text-[var(--text)]"
-              >
+              <label htmlFor="c-alt-phone" className="block text-sm font-medium text-[var(--text)]">
                 {t.bookingV3.fields.alternateMobile}
               </label>
               <input
@@ -577,9 +552,7 @@ export function CustomersPage() {
                 type="tel"
                 inputMode="numeric"
                 value={form.alternate_phone}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, alternate_phone: e.target.value }))
-                }
+                onChange={(e) => setForm((f) => ({ ...f, alternate_phone: e.target.value }))}
                 placeholder={t.customers.phonePlaceholder}
                 className={inputClass}
               />
@@ -653,9 +626,7 @@ export function CustomersPage() {
       <BottomSheet
         open={historyCustomer !== null}
         title={
-          historyCustomer
-            ? `${historyCustomer.name} — ${t.bookingV3.sections.customerLedger}`
-            : ''
+          historyCustomer ? `${historyCustomer.name} — ${t.bookingV3.sections.customerLedger}` : ''
         }
         onClose={() => setHistoryCustomer(null)}
       >
@@ -671,9 +642,7 @@ export function CustomersPage() {
               </div>
               <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-sunken)] p-2.5">
                 <p className="text-[var(--text-muted)]">{t.bookingV3.reports.bookedValue}</p>
-                <p className="font-bold text-[var(--text)]">
-                  {formatINR(ledgerStats.totalBilled)}
-                </p>
+                <p className="font-bold text-[var(--text)]">{formatINR(ledgerStats.totalBilled)}</p>
               </div>
               <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-sunken)] p-2.5">
                 <p className="text-[var(--text-muted)]">{t.bookingV3.reports.cashReceived}</p>
@@ -685,9 +654,7 @@ export function CustomersPage() {
                 <p className="text-[var(--text-muted)]">{t.bookingV3.reports.receivables}</p>
                 <p
                   className={`font-extrabold ${
-                    ledgerStats.outstanding > 0
-                      ? 'text-[var(--warning)]'
-                      : 'text-[var(--success)]'
+                    ledgerStats.outstanding > 0 ? 'text-[var(--warning)]' : 'text-[var(--success)]'
                   }`}
                 >
                   {formatINR(ledgerStats.outstanding)}
@@ -703,16 +670,12 @@ export function CustomersPage() {
                 </strong>
                 {' · '}
                 {t.bookingV3.reports.bookingFeeRevenue}:{' '}
-                <strong className="text-[var(--text)]">
-                  {formatINR(ledgerStats.bookingFees)}
-                </strong>
+                <strong className="text-[var(--text)]">{formatINR(ledgerStats.bookingFees)}</strong>
                 {ledgerStats.refunds > 0 ? (
                   <>
                     {' · '}
                     {t.bookingV3.reports.refunds}:{' '}
-                    <strong className="text-[var(--text)]">
-                      {formatINR(ledgerStats.refunds)}
-                    </strong>
+                    <strong className="text-[var(--text)]">{formatINR(ledgerStats.refunds)}</strong>
                   </>
                 ) : null}
               </span>
@@ -862,9 +825,7 @@ export function CustomersPage() {
           onSaved={(savedPay, queued) => {
             const target = payBooking;
             const prevOut = toPaise(bookingFinance(target).totalOutstanding);
-            const nextRem = fromPaise(
-              Math.max(0, prevOut - toPaise(Number(savedPay.amount ?? 0))),
-            );
+            const nextRem = fromPaise(Math.max(0, prevOut - toPaise(Number(savedPay.amount ?? 0))));
             setPayBooking(null);
             if (!queued) {
               setReceiptInfo({

@@ -1,3 +1,11 @@
+# SafarBook v0.5.0
+
+Read [START-HERE.md](START-HERE.md) first. Existing users with owner controls and push should apply 007 only. Its checks run on server writes as well as offline replay. No records are voided by installing the migration. Includes mobile permission setup, map picker, reminder source, booking confirmation without invoice allocation, separate final issue and printing, owner correction for eligible early invoices, closed trip guards and collection reporting. Previous release notes follow.
+
+# 0.4.1 · Map button visibility
+
+Step 3 now places Plan on map immediately below the section title, above journey type and vehicles. Without the key, tap for configuration help. The keyless visibility check passed at 320, 375, 414 and 840 px. Test with node tests/map-entry.mjs. Configure the restricted Geoapify browser key to check real routes.
+
 # 0.4.0 · Map booking
 
 Implemented the optional Leaflet picker, Geoapify India search and reverse lookup, routing, map-aware drafts, saved pins, on-device favourites and external directions. Added tests for persistence through save_trip_v4, distance and route parsing, cancellation, history, simulated GPS and two-way KM. Build, 102 unit tests, 76 UI checks, database suite, deployment paths and mock map workflow passed. Run tests/map.mjs with Chromium installed. Next, configure the restricted browser key, deploy, and check real location precision and map coverage on owner devices. No live deployment or SQL changes.

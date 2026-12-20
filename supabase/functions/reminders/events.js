@@ -15,8 +15,7 @@ export function allowed(endpoint) {
 export function events(device, trips, vehicles, now, daily) {
   const result = [],
     day = toISTDateInput(new Date(now));
-  const tr = (en, hi, mix) =>
-    device.lang === 'hi' ? hi : device.lang === 'hinglish' ? mix : en;
+  const tr = (en, hi, mix) => (device.lang === 'hi' ? hi : device.lang === 'hinglish' ? mix : en);
   const clock = (stamp) => formatTimeIST(stamp).toUpperCase();
   function add(event, title, body, url, seconds = 86400, ttl = 1800) {
     result.push({
@@ -52,25 +51,19 @@ export function events(device, trips, vehicles, now, daily) {
     if (b.journey_status === 'not_started' && b.status === 'confirmed') {
       const start = Date.parse(b.start_at),
         wait = (start - now) / 60000;
-      const n = device.minutes
-        .filter((x) => wait > 0 && wait <= x)
-        .sort((a, b) => a - b)[0];
+      const n = device.minutes.filter((x) => wait > 0 && wait <= x).sort((a, b) => a - b)[0];
       const same = toISTDateInput(b.start_at) === day;
       if (n) {
         const mins = Math.ceil(wait);
         const title =
           mins <= 15
             ? tr(
-                '🚘 Departure in ' +
-                  mins +
-                  (mins === 1 ? ' minute' : ' minutes'),
+                '🚘 Departure in ' + mins + (mins === 1 ? ' minute' : ' minutes'),
                 '🚘 ' + mins + ' मिनट में रवानगी',
                 '🚘 ' + mins + ' min mein trip shuru',
               )
             : tr('🚘 Upcoming trip', '🚘 अगली यात्रा', '🚘 Agli trip');
-        const when = same
-          ? tr('Today', 'आज', 'Aaj')
-          : tr('Tomorrow', 'कल', 'Kal');
+        const when = same ? tr('Today', 'आज', 'Aaj') : tr('Tomorrow', 'कल', 'Kal');
         add(
           'trip/' + b.id + '/' + start + '/' + n,
           title,
@@ -78,11 +71,7 @@ export function events(device, trips, vehicles, now, daily) {
             ' · ' +
             clock(b.start_at) +
             '\n' +
-            tr(
-              'Tap for pickup details.',
-              'पिकअप की जानकारी देखें।',
-              'Pickup details dekhein.',
-            ),
+            tr('Tap for pickup details.', 'पिकअप की जानकारी देखें।', 'Pickup details dekhein.'),
           '/bookings/' + b.id,
           86400,
           Math.max(1, Math.min(mins <= 15 ? 60 : 300, Math.floor(wait * 60))),
@@ -94,17 +83,19 @@ export function events(device, trips, vehicles, now, daily) {
       }
     }
     if (!daily) continue;
-    if (
-      b.journey_status === 'in_progress' &&
-      b.end_at &&
-      Date.parse(b.end_at) < now
-    )
-      late++;
+    if (b.journey_status === 'in_progress' && b.end_at && Date.parse(b.end_at) < now) late++;
     const date =
       b.payment_due_date ||
-      ((b.completed_at || b.end_at) &&
-        toISTDateInput(b.completed_at || b.end_at));
-    if (date && date <= day && bookingBalance(b) > 0) due++;
+      ((b.completed_at || b.end_at) && toISTDateInput(b.completed_at || b.end_at));
+    if (
+      !b.archived_at &&
+      b.journey_status === 'completed' &&
+      b.status === 'completed' &&
+      date &&
+      date <= day &&
+      bookingBalance(b) > 0
+    )
+      due++;
   }
   if (daily) {
     if (today)
@@ -119,11 +110,7 @@ export function events(device, trips, vehicles, now, daily) {
           ' · ' +
           clock(new Date(first)) +
           '\n' +
-          tr(
-            'View your schedule.',
-            'आज का शेड्यूल देखें।',
-            'Aaj ka schedule dekhein.',
-          ),
+          tr('View your schedule.', 'आज का शेड्यूल देखें।', 'Aaj ka schedule dekhein.'),
         '/calendar',
         86400,
         Math.max(1, Math.min(1800, Math.floor((first - now) / 1000))),
@@ -131,11 +118,7 @@ export function events(device, trips, vehicles, now, daily) {
     if (late)
       add(
         'late/' + day,
-        tr(
-          '⏱ Trip status pending',
-          '⏱ यात्रा की स्थिति जाँचें',
-          '⏱ Trip status pending',
-        ),
+        tr('⏱ Trip status pending', '⏱ यात्रा की स्थिति जाँचें', '⏱ Trip status pending'),
         tr(
           late === 1
             ? 'One trip is past its end time. Tap to review.'
@@ -150,9 +133,9 @@ export function events(device, trips, vehicles, now, daily) {
         'payments',
         tr('💳 Payment due', '💳 भुगतान बाकी है', '💳 Payment baaki hai'),
         tr(
-          due===1?'View the balance for 1 booking.':'View balances for '+due+' bookings.',
-          due+' बुकिंग की बकाया राशि देखें।',
-          due+' booking'+(due===1?'':'s')+' ka balance dekhein.',
+          due === 1 ? 'View the balance for 1 booking.' : 'View balances for ' + due + ' bookings.',
+          due + ' बुकिंग की बकाया राशि देखें।',
+          due + ' booking' + (due === 1 ? '' : 's') + ' ka balance dekhein.',
         ),
         '/bookings?status=pending',
         259200,
