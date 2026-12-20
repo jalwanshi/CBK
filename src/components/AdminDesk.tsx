@@ -1,6 +1,17 @@
-import { useRef, useEffect, useState } from 'react';
+import { Fragment, useRef, useEffect, useState } from 'react';
 import {
   Activity,
+  Settings2,
+  Megaphone,
+  FileCheck2,
+  TriangleAlert,
+  CalendarCheck,
+  CarFront,
+  Wallet,
+  ReceiptText,
+  Coins,
+  SlidersHorizontal,
+  X,
   Headphones,
   Send,
   ShieldCheck,
@@ -197,170 +208,285 @@ export function Timeline({
   const names = new Map(
     people.map((p) => [p.id, p.business || p.name || p.email || 'Account']),
   );
+  const [expanded, toggle] = useState(false);
+  const labels: Record<string, string> = {
+    open: 'Open tickets',
+    resolved: 'Resolved',
+    activity: 'Business changes',
+    support: 'Support',
+    security: 'Security',
+    note: 'Private note',
+    admin: 'Admin action',
+    notice: 'Announcement',
+    application: 'Verification',
+    error: 'App error',
+  };
+  const icons: Record<string, typeof Activity> = {
+    support: Headphones,
+    note: StickyNote,
+    security: ShieldCheck,
+    admin: Settings2,
+    notice: Megaphone,
+    application: FileCheck2,
+    error: TriangleAlert,
+    bookings: CalendarCheck,
+    vehicles: CarFront,
+    payments: Wallet,
+    bills: ReceiptText,
+    expenses: Coins,
+  };
+  const objects: Record<string, string> = {
+    bookings: 'Booking',
+    vehicles: 'Vehicle',
+    payments: 'Payment',
+    bills: 'Invoice',
+    expenses: 'Expense',
+  };
+  const verbs: Record<string, string> = {
+    insert: 'added',
+    update: 'updated',
+    delete: 'removed',
+  };
+  const day = new Intl.DateTimeFormat('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Asia/Kolkata',
+  });
+  const time = new Intl.DateTimeFormat('en-IN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+    timeZone: 'Asia/Kolkata',
+  });
+  const today = day.format(new Date()),
+    yesterday = day.format(Date.now() - 86400000);
+  const active = !!(kind || days || query || (!target && owner));
+  function clear() {
+    filter('');
+    period('');
+    search('');
+    select(target);
+  }
   return (
-    <section className="box51 db-time">
-      <header>
-        <h2>
-          <Activity />
-          {target ? 'Account history' : 'Activity & support'}
-        </h2>
+    <section className="box51 trail">
+      <header className="tr-head">
+        <div>
+          <span>
+            <Activity size={16} />
+            {target ? 'ACCOUNT HISTORY' : 'SUPER ADMIN'}
+          </span>
+          <h2>
+            {target
+              ? names.get(target) || 'User activity'
+              : 'Activity & support'}
+          </h2>
+          <small role="status">
+            {busy
+              ? 'Updating…'
+              : err
+                ? 'Refresh failed'
+                : stamp
+                  ? 'Updated ' + stamp + ' IST'
+                  : ''}
+          </small>
+        </div>
         <button
           aria-label="Refresh activity"
           disabled={busy}
           onClick={() => void get()}
         >
-          <RefreshCw size={16} />
+          <RefreshCw size={18} className={busy ? 'animate-spin' : ''} />
         </button>
       </header>
-      <div className="db-tabs">
-        {[
-          ['', 'All events'],
-          ['open', 'Open' + (target || open === undefined ? '' : ' · ' + open)],
-          ['resolved', 'Resolved'],
-          ['security', 'Security'],
-        ].map(([k, l]) => (
+      <div className="tr-nav">
+        {['', 'activity', 'open', 'security'].map((k) => (
           <button key={k} aria-pressed={kind === k} onClick={() => filter(k)}>
-            {l}
+            {k === 'open'
+              ? 'Tickets' + (owner || open === undefined ? '' : ' · ' + open)
+              : k === 'activity'
+                ? 'Business'
+                : k === 'security'
+                  ? 'Security'
+                  : 'All'}
           </button>
         ))}
       </div>
-      <div className="db-filters">
+      <div className="tr-controls">
         <label>
           <Search size={17} />
           <input
             type="search"
+            placeholder="Search messages & events"
+            aria-label="Search messages and events"
             value={query}
             onChange={(e) => search(e.target.value)}
-            placeholder="Search messages and events"
-            aria-label="Search activity"
           />
         </label>
-        {!target && (
+        <button
+          aria-label="Activity filters"
+          aria-expanded={expanded}
+          onClick={() => toggle(!expanded)}
+        >
+          <SlidersHorizontal size={17} />
+          <span>Filters</span>
+        </button>
+      </div>
+      {expanded && (
+        <div className="tr-options">
+          {!target && (
+            <select
+              aria-label="Account"
+              value={owner}
+              onChange={(e) => select(e.target.value)}
+            >
+              <option value="">All accounts</option>
+              {people.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {names.get(p.id)} · {p.email}
+                </option>
+              ))}
+            </select>
+          )}
           <select
-            aria-label="Account"
-            value={owner}
-            onChange={(e) => select(e.target.value)}
+            aria-label="Category"
+            value={kind}
+            onChange={(e) => filter(e.target.value)}
           >
-            <option value="">All accounts</option>
-            {people.map((p) => (
-              <option key={p.id} value={p.id}>
-                {names.get(p.id)} · {p.email}
+            <option value="">All categories</option>
+            {Object.entries(labels).map(([k, l]) => (
+              <option key={k} value={k}>
+                {l}
               </option>
             ))}
           </select>
-        )}
-        <select
-          aria-label="Category"
-          value={kind}
-          onChange={(e) => filter(e.target.value)}
-        >
-          <option value="">All categories</option>
-          {[
-            'open',
-            'resolved',
-            'support',
-            'activity',
-            'security',
-            'admin',
-            'note',
-            'notice',
-            'application',
-            'error',
-          ].map((k) => (
-            <option key={k} value={k}>
-              {k === 'activity'
-                ? 'Business changes'
-                : k[0].toUpperCase() + k.slice(1)}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Date range"
-          value={days}
-          onChange={(e) => period(e.target.value)}
-        >
-          <option value="">All dates</option>
-          <option value="1">Last 24 hours</option>
-          <option value="7">Last 7 days</option>
-          <option value="30">Last 30 days</option>
-        </select>
-      </div>
-      <small role="status">
-        {busy
-          ? 'Loading…'
-          : err
-            ? 'Refresh failed'
-            : stamp
-              ? 'Updated ' + stamp + ' IST'
-              : ''}
-      </small>
+          <select
+            aria-label="Date range"
+            value={days}
+            onChange={(e) => period(e.target.value)}
+          >
+            <option value="">All dates</option>
+            <option value="1">Last 24 hours</option>
+            <option value="7">Last 7 days</option>
+            <option value="30">Last 30 days</option>
+          </select>
+        </div>
+      )}
+      {active && (
+        <div className="tr-reset">
+          <small>
+            {[
+              labels[kind],
+              days &&
+                (days === '1' ? 'Last 24 hours' : 'Last ' + days + ' days'),
+              !target && names.get(owner),
+              query && '“' + query + '”',
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </small>
+          <button onClick={clear}>
+            Clear <X size={14} />
+          </button>
+        </div>
+      )}
       {err && <p role="alert">{err}</p>}
-      {!busy && !err && !rows.length && <p>No matching events.</p>}
-      {rows.map((x) => {
-        const support = x.kind === 'support';
-        const Glyph = support
-          ? Headphones
-          : x.kind === 'note'
-            ? StickyNote
-            : x.kind === 'security'
-              ? ShieldCheck
-              : Activity;
-        return (
-          <article key={x.id} data-type={x.kind}>
-            <i>
-              <Glyph size={18} />
-            </i>
-            <div>
-              <header>
-                <b>
-                  {x.who ? names.get(x.who) || 'Former account' : 'Platform'}
-                </b>
-                <small>{date(x.at)} IST</small>
-              </header>
-              <em>
-                {support
-                  ? x.reply
-                    ? 'Resolved'
-                    : 'Open ticket'
-                  : x.kind === 'note'
-                    ? 'Private note'
-                    : x.kind}
-              </em>
-              <p>
-                {x.kind === 'activity'
-                  ? x.body
-                      .replace(/^insert · /, 'Added · ')
-                      .replace(/^update · /, 'Updated · ')
-                      .replace(/^delete · /, 'Removed · ')
-                  : x.body}
-              </p>
-              {x.reply && (
-                <blockquote>
-                  <b>Admin reply</b>
-                  <p>{x.reply}</p>
-                </blockquote>
+      {!busy && !err && !rows.length && (
+        <div className="tr-empty">
+          <CalendarCheck />
+          <b>{active ? 'No matching activity' : 'No activity yet'}</b>
+          {active && <button onClick={clear}>Show all events</button>}
+        </div>
+      )}
+      <div className="tr-list">
+        {rows.map((x, i) => {
+          const when = new Date(x.at),
+            d = day.format(when),
+            section = !i || day.format(new Date(rows[i - 1].at)) !== d;
+          const [verb, obj] = (x.body || '').split(' · ');
+          const change = x.kind === 'activity' && objects[obj] && verbs[verb];
+          const ticket = x.kind === 'support';
+          const title = change
+            ? objects[obj] + ' ' + verbs[verb]
+            : ticket
+              ? x.reply
+                ? 'Ticket resolved'
+                : 'Open ticket'
+              : labels[x.kind] || x.kind;
+          const Glyph = change ? icons[obj] : icons[x.kind] || Activity;
+          const tone = change
+            ? verb === 'delete'
+              ? 'red'
+              : verb === 'insert'
+                ? 'green'
+                : 'blue'
+            : ticket
+              ? x.reply
+                ? 'green'
+                : 'gold'
+              : ['security', 'error'].includes(x.kind)
+                ? 'red'
+                : x.kind === 'note'
+                  ? 'purple'
+                  : 'blue';
+          const who = x.who ? names.get(x.who) || 'Former account' : 'Platform';
+          return (
+            <Fragment key={x.id}>
+              {section && (
+                <h3>
+                  {d === today
+                    ? 'Today · '
+                    : d === yesterday
+                      ? 'Yesterday · '
+                      : ''}
+                  {d}
+                  <span>IST</span>
+                </h3>
               )}
-              <footer>
-                {support && !x.reply && (
-                  <button onClick={() => reply(x)}>
-                    <Send size={15} />
-                    Reply & close
-                  </button>
+              <article data-tone={tone}>
+                <i>
+                  <Glyph size={18} />
+                </i>
+                <div className="tr-text">
+                  <div>
+                    <b>{title}</b>
+                    <time dateTime={x.at}>{time.format(when)}</time>
+                  </div>
+                  {!target && <small>{who}</small>}
+                  {!change && <p>{x.body}</p>}
+                  {x.reply && (
+                    <blockquote>
+                      <strong>Admin reply</strong>
+                      <p>{x.reply}</p>
+                    </blockquote>
+                  )}
+                </div>
+                {((ticket && !x.reply) ||
+                  (!target && x.who && names.has(x.who))) && (
+                  <footer>
+                    {ticket && !x.reply && (
+                      <button className="tr-answer" onClick={() => reply(x)}>
+                        <Send size={14} /> Reply & close
+                      </button>
+                    )}
+                    {!target && x.who && names.has(x.who) && (
+                      <button
+                        aria-label={'View ' + who}
+                        onClick={() => visit(x.who!)}
+                      >
+                        View user <ArrowUpRight size={14} />
+                      </button>
+                    )}
+                  </footer>
                 )}
-                {!target && x.who && names.has(x.who) && (
-                  <button onClick={() => visit(x.who!)}>
-                    View user
-                    <ArrowUpRight size={15} />
-                  </button>
-                )}
-              </footer>
-            </div>
-          </article>
-        );
-      })}
+              </article>
+            </Fragment>
+          );
+        })}
+      </div>
       {more && (
         <button disabled={busy} onClick={() => void get(true)}>
-          Load more
+          Load earlier activity
         </button>
       )}
     </section>
