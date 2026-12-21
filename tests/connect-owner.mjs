@@ -203,7 +203,29 @@ try {
     phone: customer.phone,
     upi: 'demo@bank',
   };
+  tables.paytm_desk = {
+    enabled: true,
+    suffix: '3901',
+    environment: 'live',
+    orders: [
+      {
+        order_id: 'SB1234',
+        txn: 'PY51345',
+        state: 'paid',
+        created: new Date(),
+        amount: 250,
+        booking: 'b1',
+        booking_number: 'BK-2026-0001',
+      },
+    ],
+  };
   await visit('online');
+  await p.getByRole('button', { name: 'Payments', exact: true }).click();
+  await p.getByText('Automatic payments').waitFor();
+  await p.waitForTimeout(330);
+  if (process.env.CX_SHOTS) await p.screenshot({ path: '/tmp/pgowner.png' });
+  await p.getByRole('button', { name: 'Website', exact: true }).click();
+
   await p.getByText('My booking website').waitFor();
   await p.locator('.cxCheck input').check();
   await p.locator('.cx textarea').fill('Call for changes');

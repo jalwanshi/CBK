@@ -69,6 +69,7 @@ export async function testConnect(db, one, assert) {
     return result;
   };
   await reject(() => hold({ ...info, total: 1 }));
+  await (await import('./paytm.mjs')).gatewayCases({db,one,assert,info,guest,hold,reject});
   const { token } = await hold(info);
   await db.exec('set role authenticated');
   assert.equal((await owner('list')).requests.length, 0);

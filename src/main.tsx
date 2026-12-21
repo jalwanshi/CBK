@@ -5,6 +5,7 @@ import './index.css';
 import './premium.css';
 import './mobile.css';import './admin.css';
 import './release52.css';
+import './studio54.css';
 import { installPinchZoomPrevention } from './lib/preventPinchZoom';
 
 const mobile = matchMedia('(pointer:coarse) and (max-width: 1024px)');

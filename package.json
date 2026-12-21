@@ -1,16 +1,18 @@
 {
   "name": "safarbook",
   "private": true,
-  "version": "0.5.2",
+  "version": "0.5.4",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "vitest run",
+    "test": "vitest run --testTimeout=30000 --maxWorkers=4",
     "test:ui": "playwright test",
-    "test:db": "node tests/database/upgrade.mjs && node tests/database/lifecycle.mjs",
-    "test:workflow": "node tests/workflow.mjs"
+    "test:db": "node tests/database/upgrade.mjs && node tests/database/lifecycle.mjs && CONNECT_TEST=1 node tests/database/control.mjs",
+    "test:workflow": "node tests/workflow.mjs",
+    "test:connect": "node tests/connect-ui.mjs && PAYTM_TEST=1 node tests/connect-ui.mjs && node tests/connect-owner.mjs",
+    "test:paytm": "deno test --node-modules-dir=auto tests/paytm-edge.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

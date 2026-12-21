@@ -1727,7 +1727,7 @@ export function BookingFormPage() {
         <nav
           data-wizard
           aria-label={mobile('step')}
-          className="relative rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-1.5 py-2.5 shadow-[var(--shadow-sm)] sm:px-4 sm:py-3"
+          className="wizard54 relative rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-1.5 py-2.5 shadow-[var(--shadow-sm)] sm:px-4 sm:py-3"
         >
           <header className="step-caption">
             <span>
@@ -1895,17 +1895,14 @@ export function BookingFormPage() {
                             <Icon name="bookings" size={16} />
                             <span className="capitalize">{t.customers.bookingsCount}</span>
                           </span>
-                          <div className="flex items-center gap-2">
-                            {selectedCustomerStats.due > 0 ? (
-                              <span className="rounded-full bg-[var(--warning-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--warning)] tabular-nums">
-                                {t.customers.pendingBalance}: {formatINR(selectedCustomerStats.due)}
-                              </span>
-                            ) : null}
-                            <span className="font-bold text-[var(--text)] tabular-nums">
-                              {selectedCustomerStats.count}
-                            </span>
-                          </div>
+                          <b>{selectedCustomerStats.count}</b>
                         </div>
+                        {selectedCustomerStats.due > 0 && (
+                          <div className="due54">
+                            <span><Icon name="wallet" size={16}/>{t.customers.pendingBalance}</span>
+                            <b>{formatINR(selectedCustomerStats.due)}</b>
+                          </div>
+                        )}
                         <div className="flex items-center justify-between gap-3 py-2.5">
                           <span className="flex items-center gap-2 text-[var(--text-muted)]">
                             <Icon name="receipt" size={16} />

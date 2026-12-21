@@ -272,7 +272,7 @@ export function PublicBillPage() {
   });
 
   return (
-    <div className="min-h-dvh bg-[#EEF2F8] pb-[max(5rem,env(safe-area-inset-bottom))] print:bg-white print:pb-0">
+    <div className="public54 min-h-dvh bg-[#EEF2F8] pb-[max(5rem,env(safe-area-inset-bottom))] print:bg-white print:pb-0">
       <header className="sticky top-0 z-20 border-b border-slate-200 bg-white px-4 py-3 shadow-2xs print:hidden">
         <div className="mx-auto flex max-w-[210mm] items-center justify-between gap-3">
           <div className="min-w-0">

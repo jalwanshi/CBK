@@ -1,3 +1,4 @@
+import { Options, GatewayCard, restoreTracking } from './Paytm';
 import { lazy, Suspense, useState, useEffect, type ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
 import {
@@ -24,18 +25,31 @@ import { duration, mapKey, type TripMap } from '../lib/tripMap';
 const Planner = lazy(() => import('../components/TripPlanner'));
 export default function Connect() {
   const { slug } = useParams();
-  const [token, set] = useState(() =>
-    new URLSearchParams(location.hash.slice(1)).get('track'),
-  );
+  const [token, set] = useState(restoreTracking);
   useEffect(() => {
-    const read = () =>
-      set(new URLSearchParams(location.hash.slice(1)).get('track'));
+    const read = () => set(restoreTracking());
+    if (token && token !== 'missing' && location.hash.startsWith('#paytm='))
+      history.replaceState(
+        history.state,
+        '',
+        location.pathname + '#track=' + token,
+      );
     window.addEventListener('hashchange', read);
     return () => window.removeEventListener('hashchange', read);
   }, []);
   return (
     <main className="cx cxPublic">
-      {token ? (
+      {token === 'missing' ? (
+        <div className="cxBox">
+          <h2>Return to your booking</h2>
+          <p>
+            Open the original tracking link in the same browser to see your
+            status. If debited, do not pay again. Share this order ID with the
+            operator.
+          </p>
+          <strong>{location.hash.slice(7)}</strong>
+        </div>
+      ) : token ? (
         <Tracking key={token} token={token} />
       ) : (
         <Search key={slug} slug={slug!} />
@@ -152,12 +166,21 @@ const moveDay = (date: string, n: number) =>
     .toISOString()
     .slice(0, 10);
 function Search({ slug }: { slug: string }) {
-  const today = local(new Date()).slice(0, 10);
+  const [clock, setClock] = useState(Date.now);
+  const today = local(new Date(clock)).slice(0, 10);
+  const [picker, showPicker] = useState<'pickup' | 'end' | null>('pickup');
+  const [endMonth, showEndMonth] = useState('');
+  useEffect(() => {
+    const id = setInterval(() => setClock(Date.now()), 30000);
+    return () => clearInterval(id);
+  }, []);
+
   const [month, M] = useState(today.slice(0, 7) + '-01'),
     [day, D] = useState(''),
     [pickup, H] = useState('09:00'),
     [drop, J] = useState('19:00'),
     [days, Z] = useState(0);
+  const [gateway, chooseGateway] = useState(false);
   const [site, set] = useState<Site>(),
     [step, go] = useState(0),
     [busy, wait] = useState(false),
@@ -180,7 +203,10 @@ function Search({ slug }: { slug: string }) {
     (days < 30 || drop <= pickup);
   useEffect(() => {
     rpc<Site>('guest', 'site', { slug })
-      .then(set)
+      .then((s) => {
+        set(s);
+        chooseGateway(s.paytm === 'live');
+      })
       .catch((e) => fail(e.message));
   }, [slug]);
   useEffect(() => {
@@ -194,7 +220,6 @@ function Search({ slug }: { slug: string }) {
         .then((rows) => {
           if (live) {
             C(rows);
-            D((d) => (rows.some((x) => x.day === d && x.count > 0) ? d : ''));
           }
         })
         .catch((e) => {
@@ -228,14 +253,68 @@ function Search({ slug }: { slug: string }) {
     !!data.start &&
     !!data.end &&
     Date.parse(data.end) - Date.parse(data.start) >= timeNeeded * 60000;
-  const dateObj = new Date(month + 'T00:00:00Z');
+  const ending = picker === 'end';
+  const endDate = day ? moveDay(day, days) : '';
+  const viewed = ending ? endMonth : month;
+  const dateObj = new Date(viewed + 'T00:00:00Z');
+  const monthStart = (d: string) => d.slice(0, 7) + '-01';
+  const pretty = (d: string) =>
+    new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'UTC',
+    });
+  const lastDay = day ? moveDay(day, 30) : '';
+  const lastMonth = String(+today.slice(0, 4) + 2) + today.slice(4, 7) + '-01';
   function advance(n: number) {
     const next = new Date(dateObj);
     next.setUTCMonth(next.getUTCMonth() + n);
-    M(next.toISOString().slice(0, 10));
-    D('');
+    const value = next.toISOString().slice(0, 10);
+    if (ending) showEndMonth(value);
+    else {
+      M(value);
+      C(undefined);
+    }
   }
-  const dayReady = calendar?.some((d) => d.day === day && d.count > 0);
+  function pick(d: string) {
+    if (ending) Z(Math.round((Date.parse(d) - Date.parse(day)) / 86400000));
+    else D(d);
+    showPicker(null);
+  }
+  const selected = calendar?.find((d) => d.day === day);
+  const tooSoon = !!data.start && Date.parse(data.start) < clock + 45 * 60000;
+  const dayReady =
+    !!selected && selected.count > 0 && valid && !tooSoon && !picker;
+  const minutes =
+    data.start && data.end
+      ? (Date.parse(data.end) - Date.parse(data.start)) / 60000
+      : 0;
+  const span = [
+    Math.floor(minutes / 60) ? Math.floor(minutes / 60) + ' hr' : '',
+    minutes % 60 ? (minutes % 60) + ' min' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const length = new Date(
+    Date.UTC(dateObj.getUTCFullYear(), dateObj.getUTCMonth() + 1, 0),
+  ).getUTCDate();
+  const slots = Array.from({ length }, (_, i) => moveDay(viewed, i));
+  const feedback =
+    !pickup || !drop
+      ? 'Enter both times.'
+      : !valid
+        ? days === 30
+          ? 'Trips can last up to 30 days. Choose an earlier end time.'
+          : 'End time must be after pickup. For an overnight trip, choose Next day.'
+        : tooSoon
+          ? 'Choose a pickup at least 45 minutes from now.'
+          : selected?.count === 0
+            ? 'No cars free for these hours. Change the time or pickup date.'
+            : selected?.count === -1
+              ? 'This pickup is outside the booking window. Choose another date.'
+              : '';
   async function next() {
     if (busy) return;
     fail('');
@@ -266,6 +345,8 @@ function Search({ slug }: { slug: string }) {
               name,
               phone,
               points: road.points,
+              channel: gateway ? 'paytm' : 'manual',
+              environment: gateway ? site.paytm : undefined,
             },
           },
         );
@@ -313,131 +394,252 @@ function Search({ slug }: { slug: string }) {
       >
         {step === 0 && (
           <>
-            <h2>When do you travel?</h2>
-            <div className="cxTimes">
-              <label>
-                Pickup · IST
-                <input
-                  type="time"
-                  required
-                  value={pickup}
-                  onChange={(e) => H(e.target.value)}
-                />
-              </label>
-              <label>
-                End · IST
-                <input
-                  required
-                  type="time"
-                  value={drop}
-                  onChange={(e) => J(e.target.value)}
-                />
-              </label>
-            </div>
-            <label className="cxDays">
-              Trip ends
-              <select value={days} onChange={(e) => Z(+e.target.value)}>
-                {Array.from({ length: 31 }, (_, i) => (
-                  <option key={i} value={i}>
-                    {i === 0
-                      ? 'Same day'
-                      : i === 1
-                        ? 'Next day'
-                        : i + ' days later'}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="cxMonth">
-              <button
-                type="button"
-                aria-label="Previous month"
-                disabled={month <= today.slice(0, 7) + '-01' || busy}
-                onClick={() => advance(-1)}
-              >
-                ‹
-              </button>
-              <b>
-                {dateObj.toLocaleString('en-IN', {
-                  month: 'long',
-                  year: 'numeric',
-                  timeZone: 'UTC',
-                })}
-              </b>
-              <button
-                type="button"
-                aria-label="Next month"
-                disabled={
-                  month.slice(0, 7) >=
-                    String(+today.slice(0, 4) + 2) + today.slice(4, 7) || busy
-                }
-                onClick={() => advance(1)}
-              >
-                ›
-              </button>
-            </div>
-            {!valid ? (
-              <p role="alert">
-                Choose a later end time or a different end day. Maximum 30 days.
-              </p>
-            ) : !calendar ? (
-              <div className="cxWait">
-                {error ? (
-                  <button type="button" onClick={() => refresh(retry + 1)}>
-                    Reload calendar
-                  </button>
-                ) : (
-                  'Checking available cars…'
-                )}
+            <div className="cxPlanner">
+              <div className="cxPlanTitle">
+                <h2>Schedule your ride</h2>
+                <small>India time · IST</small>
               </div>
-            ) : (
-              <div className="cxGrid">
-                {['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((s) => (
-                  <span key={s}>{s}</span>
-                ))}
-                {calendar.map((d, i) => (
+              <div className="cxPlanFields">
+                {(['pickup', 'end'] as const).map((kind) => {
+                  const first = kind === 'pickup',
+                    date = first ? day : endDate;
+                  return (
+                    <div key={kind} className="cxLeg">
+                      <button
+                        type="button"
+                        disabled={busy || (!first && !day)}
+                        aria-expanded={picker === kind}
+                        onClick={() => {
+                          if (day && picker === kind) {
+                            if (first) M(monthStart(day));
+                            showPicker(null);
+                            return;
+                          }
+                          if (first && day) M(monthStart(day));
+                          if (!first) {
+                            showEndMonth(monthStart(endDate));
+                            M(monthStart(day));
+                          }
+                          showPicker(kind);
+                        }}
+                      >
+                        <span>
+                          <Icon name="calendar" size={16} />
+                          {first ? 'Pickup date' : 'Trip end date'}
+                        </span>
+                        <strong>
+                          {date
+                            ? pretty(date)
+                            : first
+                              ? 'Select date'
+                              : 'Same day'}
+                        </strong>
+                      </button>
+                      <label>
+                        {first ? 'Pickup time' : 'End time'}
+                        <input
+                          type="time"
+                          required
+                          disabled={busy}
+                          value={first ? pickup : drop}
+                          onClick={(e) => {
+                            if (
+                              e.currentTarget.matches(':focus') &&
+                              !window.matchMedia('(pointer: coarse)').matches
+                            ) {
+                              try {
+                                e.currentTarget.showPicker?.();
+                              } catch {
+                                /* Native editing remains available. */
+                              }
+                            }
+                          }}
+                          onChange={(e) => {
+                            if (e.target.value !== (first ? pickup : drop))
+                              C(undefined);
+                            (first ? H : J)(e.target.value);
+                          }}
+                        />
+                      </label>
+                    </div>
+                  );
+                })}
+              </div>
+              {day && (
+                <div className="cxQuick">
+                  {['Same day', 'Next day'].map((text, n) => (
+                    <button
+                      key={text}
+                      type="button"
+                      disabled={busy}
+                      aria-pressed={!ending && days === n}
+                      onClick={() => {
+                        M(monthStart(day));
+                        Z(n);
+                        showPicker(null);
+                      }}
+                    >
+                      {text}
+                    </button>
+                  ))}
                   <button
                     type="button"
-                    key={d.day}
-                    disabled={d.count <= 0 || busy}
-                    aria-label={
-                      d.day +
-                      ' · ' +
-                      (d.count < 0 ? 'Unavailable' : d.count + ' cars free')
-                    }
-                    aria-pressed={d.day === day}
-                    style={
-                      i === 0
-                        ? {
-                            gridColumnStart:
-                              ((dateObj.getUTCDay() + 6) % 7) + 1,
-                          }
-                        : undefined
-                    }
-                    onClick={() => D(d.day)}
+                    disabled={busy}
+                    aria-pressed={days > 1 || ending}
+                    onClick={() => {
+                      M(monthStart(day));
+                      showEndMonth(monthStart(endDate));
+                      showPicker('end');
+                    }}
                   >
-                    <b>{+d.day.slice(-2)}</b>
-                    <small>
-                      {d.count > 0 ? (
-                        <>
-                          <Icon name="car" size={16} />
-                          {d.count}
-                        </>
-                      ) : d.count === 0 ? (
-                        'Full'
-                      ) : (
-                        '–'
-                      )}
-                    </small>
+                    Other date
                   </button>
-                ))}
-              </div>
-            )}
-            <small>
-              Car counts match your selected hours. Choose a date at least 45
-              minutes ahead.
-            </small>
-            {dayReady && schedule}
+                </div>
+              )}
+              {picker && (
+                <div className="cxPicker">
+                  <b>
+                    {ending
+                      ? 'When will the trip finish?'
+                      : 'Choose your pickup date'}
+                  </b>
+                  <div className="cxMonth">
+                    <button
+                      type="button"
+                      aria-label="Previous month"
+                      disabled={
+                        viewed <= monthStart(ending ? day : today) || busy
+                      }
+                      onClick={() => advance(-1)}
+                    >
+                      <Icon name="arrowLeft" size={18} />
+                    </button>
+                    <b>
+                      {dateObj.toLocaleString('en-IN', {
+                        month: 'long',
+                        year: 'numeric',
+                        timeZone: 'UTC',
+                      })}
+                    </b>
+                    <button
+                      type="button"
+                      aria-label="Next month"
+                      disabled={
+                        viewed >= (ending ? monthStart(lastDay) : lastMonth) ||
+                        busy
+                      }
+                      onClick={() => advance(1)}
+                    >
+                      <Icon name="arrowRight" size={18} />
+                    </button>
+                  </div>
+                  <div className="cxGrid">
+                    {['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((x) => (
+                      <span key={x}>{x}</span>
+                    ))}
+                    {slots.map((d, i) => {
+                      const count = calendar?.find((x) => x.day === d)?.count;
+                      const disabled = ending
+                        ? d < day || d > lastDay
+                        : d < today;
+                      const available = !!count && count > 0;
+                      const hint =
+                        ending || disabled
+                          ? ''
+                          : !valid
+                            ? ''
+                            : count === undefined
+                              ? ''
+                              : available
+                                ? count +
+                                  (count === 1 ? ' car free' : ' cars free')
+                                : count === 0
+                                  ? 'Full'
+                                  : 'Change time';
+                      return (
+                        <button
+                          type="button"
+                          key={d}
+                          disabled={disabled || busy}
+                          aria-pressed={d === (ending ? endDate : day)}
+                          aria-label={pretty(d) + ' ' + hint}
+                          style={
+                            i === 0
+                              ? {
+                                  gridColumnStart:
+                                    ((dateObj.getUTCDay() + 6) % 7) + 1,
+                                }
+                              : undefined
+                          }
+                          onClick={() => pick(d)}
+                        >
+                          <b>{i + 1}</b>
+                          {!ending && (
+                            <small>
+                              {hint && available ? (
+                                <>
+                                  <Icon name="car" size={16} />
+                                  {count}
+                                </>
+                              ) : hint === 'Full' ? (
+                                'Full'
+                              ) : hint ? (
+                                '–'
+                              ) : (
+                                ''
+                              )}
+                            </small>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <small>
+                    {ending
+                      ? 'Select the last date you need the car. Up to 30 days.'
+                      : !valid
+                        ? 'Set valid times to check availability.'
+                        : calendar
+                          ? 'Car counts show availability for your selected hours. Book at least 45 minutes ahead.'
+                          : error
+                            ? 'Availability could not be loaded.'
+                            : 'Checking availability…'}
+                  </small>
+                </div>
+              )}
+              {feedback && (
+                <div className="cxPlanNote" role="alert">
+                  <Icon name="info" size={18} />
+                  {feedback}
+                </div>
+              )}
+              {error && !calendar && valid && (
+                <button type="button" onClick={() => refresh(retry + 1)}>
+                  Retry availability
+                </button>
+              )}
+              {day && !picker && valid && !tooSoon && (
+                <div className="cxPlanSummary" aria-live="polite">
+                  <div>
+                    <Icon name="clock" size={18} />
+                    <span>{span}</span> total
+                  </div>
+                  <div>
+                    <Icon name="car" size={18} />
+                    {selected
+                      ? selected.count > 0
+                        ? selected.count +
+                          (selected.count === 1
+                            ? ' car available'
+                            : ' cars available')
+                        : 'Unavailable'
+                      : error
+                        ? 'Check failed'
+                        : 'Checking…'}
+                  </div>
+                </div>
+              )}
+            </div>
             <button disabled={!dayReady || !valid || busy} className="cxAction">
               {busy ? 'Checking…' : 'Choose a car'}
               <Icon name="arrowRight" />
@@ -573,17 +775,25 @@ function Search({ slug }: { slug: string }) {
               />
             </label>
             <Breakdown q={q} />
+            {site.paytm && (
+              <Options
+                mode={site.paytm}
+                selected={gateway}
+                change={chooseGateway}
+              />
+            )}
             <strong>Cancellation & extra charges</strong>
             <p>{site.terms}</p>
             <label className="cxCheck">
               <input type="checkbox" required />I accept these terms. My contact
               and route details will be shared with {site.brand} after the
-              operator verifies the advance.
+              advance is verified.
             </label>
             <button className="cxAction" disabled={busy}>
               {busy
                 ? 'Verifying route…'
-                : 'Continue to UPI · ' + money(q.advance)}
+                : (gateway ? 'Continue to Paytm · ' : 'Continue to UPI · ') +
+                  money(q.advance)}
               <Icon name="arrowRight" />
             </button>
           </>
@@ -653,6 +863,16 @@ function Tracking({ token }: { token: string }) {
     seconds = Math.max(
       0,
       Math.ceil((Date.parse(r.until) - now - offset) / 1000),
+    );
+  if (r.gateway)
+    return (
+      <Shell
+        site={q}
+        step={['ready', 'pending'].includes(r.gateway.state) ? 3 : 4}
+      >
+        <GatewayCard r={r} seconds={seconds} refresh={() => run('status')} />
+        {error && <p role="alert">{error}</p>}
+      </Shell>
     );
   const pay =
     'upi://pay?' +

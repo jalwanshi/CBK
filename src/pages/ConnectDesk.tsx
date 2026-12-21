@@ -1,3 +1,4 @@
+import { Payments } from './Paytm';
 import { useState, useEffect } from 'react';
 import { Page } from '../components/Page';
 import { Icon } from '../components/Icon';
@@ -94,7 +95,7 @@ export default function ConnectDesk() {
         {desk && (
           <>
             <div className="cxTabs">
-              {['Reviews', 'History', 'Website'].map((x) => (
+              {['Reviews', 'History', 'Website', 'Payments'].map((x) => (
                 <button
                   key={x}
                   aria-pressed={tab === x}
@@ -112,7 +113,9 @@ export default function ConnectDesk() {
                 </button>
               ))}
             </div>
-            {tab === 'Website' ? (
+            {tab === 'Payments' ? (
+              <Payments />
+            ) : tab === 'Website' ? (
               <div className="cxLayout">
                 <aside>
                   <strong className="publishing52" data-live={!!desk.site.live}>
@@ -326,9 +329,17 @@ function Review({
       )}
       {r.utr && (
         <>
-          <strong>UTR {r.utr}</strong>
-          <small>Payee · {r.quote.upi}</small>
-          <Copy value={r.utr} label="Copy UTR" />
+          <strong>
+            {r.booking && (r.quote as { gateway?: string }).gateway === 'paytm'
+              ? 'Paytm ref'
+              : 'UTR'}{' '}
+            {r.utr}
+          </strong>
+          {r.quote.upi && <small>Payee · {r.quote.upi}</small>}
+          <Copy
+            value={r.utr}
+            label={r.quote.upi ? 'Copy UTR' : 'Copy reference'}
+          />
         </>
       )}
       {r.duplicate && (

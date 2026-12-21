@@ -551,11 +551,10 @@ export function BookingsPage() {
 
                         return (
                           <div className="trip-inner">
-                            <div className="agenda-date">
-                              <Icon name="clock" size={16} />
-                              {formatTimeIST(booking.start_at)}{' '}
-                              <span>{formatTripDateSpan(booking.start_at, booking.end_at)}</span>
-                            </div>
+                            <Link to={`/bookings/${booking.id}`} className="ride54">
+                              <div><Icon name="calendar" size={16}/>{formatTripDateSpan(booking.start_at, booking.end_at)}<strong><Icon name="clock" size={16}/>{formatTimeIST(booking.start_at)}</strong></div>
+                              <h3><Icon name="mapPin" size={18}/><span>{routeText || '—'}</span><Icon name="chevronRight" size={16}/></h3>
+                            </Link>
                             {/* Header: Initials Avatar + Customer/Booking/Vehicle + Status + More */}
                             <div className="flex items-center gap-2.5">
                               <Link
@@ -634,18 +633,6 @@ export function BookingsPage() {
                                 {t.bookings.cancelledAdvanceRetained}
                               </span>
                             ) : null}
-
-                            {/* Compact Single-Row Route + Date Strip */}
-                            <Link to={`/bookings/${booking.id}`} className="trip-route">
-                              <span className="flex min-w-0 flex-1 items-center gap-1 font-bold text-[var(--text)]">
-                                <Icon
-                                  name="mapPin"
-                                  size={16}
-                                  className="shrink-0 scale-90 text-[var(--info)]"
-                                />
-                                <span>{routeText || '—'}</span>
-                              </span>
-                            </Link>
 
                             {/* 3 Independent Status Pills */}
                             <div className="trip-status grid grid-cols-3 gap-1.5 text-[11px] font-bold">
@@ -789,7 +776,7 @@ export function BookingsPage() {
 
                             {/* Compact Pill Action Buttons */}
                             {booking.status !== 'cancelled' ? (
-                              <div className="space-y-1.5 pt-0.5">
+                              <div className="rideActions54 space-y-1.5 pt-0.5">
                                 {hasTripAction || hasPayAction ? (
                                   <div
                                     className={`grid gap-2 ${

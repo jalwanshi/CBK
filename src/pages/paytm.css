@@ -1,0 +1,221 @@
+.pgOptions,
+.pgPanel,
+.pgTicket,
+.cx article.pgItem {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.cx .pgOptions button {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  text-align: start;
+  gap: 12px;
+  align-items: center;
+  padding: 14px;
+}
+.cx .pgOptions button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+}
+.pgOptions small,
+.pgSplit b {
+  display: block;
+  margin-top: 4px;
+  font-weight: 500;
+}
+.pgOptions i,
+.pgMedal,
+.pgTile {
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-pill);
+}
+.pgOptions i {
+  width: 21px;
+  height: 21px;
+  border: 1px solid var(--border-strong);
+}
+.pgOptions button[aria-pressed='true'] i {
+  background: var(--accent);
+  color: var(--on-accent);
+  border: 0;
+}
+.pgTile {
+  width: 40px;
+  height: 40px;
+  background: var(--sky);
+  color: var(--ocean);
+  border-radius: var(--radius-md);
+}
+.pgRow,
+.pgPill,
+.pgPanel strong,
+.pgOptions > strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pgRow {
+  justify-content: space-between;
+}
+.pgTicket {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  padding: clamp(15px, 4vw, 24px);
+  background: linear-gradient(
+    128deg,
+    var(--panel),
+    color-mix(in srgb, var(--panel), var(--ocean) 28%)
+  );
+  color: var(--panel-fg);
+  font-variant-numeric: tabular-nums;
+}
+.pgTicket:before,
+.pgTicket:after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: 230px;
+  height: 230px;
+  border: 1px solid color-mix(in srgb, var(--panel-secondary) 18%, transparent);
+  border-radius: 50%;
+  right: -120px;
+  top: -82px;
+  box-shadow: 0 0 0 22px color-mix(in srgb, var(--sky) 3%, transparent);
+}
+.pgTicket:after {
+  right: auto;
+  top: auto;
+  left: -154px;
+  bottom: -90px;
+}
+.cx .pgTicket small {
+  color: var(--panel-secondary);
+  line-height: 1.55;
+}
+.pgTicket strong svg,
+.pgPill {
+  color: var(--sb-gold);
+}
+.pgPill,
+.pgStatus {
+  font-size: 12px;
+  font-weight: 800;
+  border-radius: var(--radius-pill);
+  padding: 5px 10px;
+  background: color-mix(in srgb, var(--sky) 10%, transparent);
+}
+.cx .pgCenter {
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding-block: 6px;
+}
+.cx .pgCenter h2 {
+  font-size: 16px;
+  color: var(--panel-fg);
+  line-height: 1.4;
+}
+.pgCenter > b {
+  font-size: clamp(34px, 8vw, 42px);
+  font-weight: 800;
+  line-height: 1.22;
+  letter-spacing: -0.04em;
+}
+.pgMedal {
+  width: 48px;
+  height: 48px;
+  margin-bottom: 7px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.pgSuccess {
+  background: var(--foam);
+  color: var(--pine);
+}
+.pgSplit {
+  border-top: 1px dashed var(--panel-secondary);
+  padding-top: 14px;
+  font-size: 12px;
+  color: var(--panel-secondary);
+}
+.pgSplit b {
+  font-size: 17px;
+  color: var(--panel-fg);
+  font-weight: 750;
+}
+.pgSplit span:last-child {
+  text-align: end;
+}
+.pgStatus {
+  background: var(--surface-sunken);
+  color: var(--text);
+}
+.pgStatus[data-phase='paid'] {
+  background: var(--foam);
+  color: var(--pine);
+}
+.pgStatus[data-phase='review'] {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+.pgItem .pgRow strong {
+  font-size: 20px;
+}
+.cx .pgPanel summary {
+  border-block: 1px solid var(--border);
+  font-weight: 750;
+}
+.cxDesk > .cxTabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.cxDesk > .cxTabs button {
+  padding-inline: 2px;
+  font-size: clamp(11px, 2.8vw, 14px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pgTicket,
+  .pgOptions i svg {
+    animation: pgIn 0.24s ease-out;
+  }
+  .pgSuccess {
+    animation: pgCheck 0.32s ease-out;
+  }
+  .pgSpin svg {
+    animation: pgTurn 1.5s linear infinite;
+  }
+  @keyframes pgIn {
+    from {
+      opacity: 0;
+      transform: translateY(5px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes pgCheck {
+    from {
+      transform: scale(0.75);
+      opacity: 0.2;
+    }
+    70% {
+      transform: scale(1.1);
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+  @keyframes pgTurn {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}

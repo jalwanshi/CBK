@@ -14,6 +14,7 @@ export type Car = {
   available: boolean;
 };
 export type Site = {
+  paytm?: 'stage' | 'live' | null;
   logo?: string;
   brand: string;
   phone: string;
@@ -21,7 +22,7 @@ export type Site = {
   routes: Route[];
 };
 export type Quote = Omit<Site, 'routes'> & {
-  paymentRef?:string;
+  paymentRef?: string;
   route: Route;
   car: string;
   upi: string;
@@ -34,6 +35,7 @@ export type Quote = Omit<Site, 'routes'> & {
   due: number;
 };
 export type RequestRow = {
+  gateway?: import('./Paytm').Gateway;
   token: string;
   quote: Quote;
   starts: string;
@@ -158,6 +160,10 @@ export function Breakdown({ q }: { q: Quote }) {
   );
 }
 export function Itinerary({ r }: { r: RequestRow }) {
+  const stop = (city: string, detail: string) =>
+    !detail?.trim() || city.trim().toLowerCase() === detail.trim().toLowerCase()
+      ? city
+      : city + ' · ' + detail;
   return (
     <div className="cxTrip">
       <strong>
@@ -165,7 +171,7 @@ export function Itinerary({ r }: { r: RequestRow }) {
         {r.quote.car} · {trip(r.quote)}
       </strong>
       <p>
-        {r.quote.route.from} · {r.pickup} → {r.quote.route.to} · {r.destination}
+        {stop(r.quote.route.from, r.pickup)} → {stop(r.quote.route.to, r.destination)}
         {r.quote.type === 'round_trip' ? ' → ' + r.quote.route.from : ''}
       </p>
       <small>

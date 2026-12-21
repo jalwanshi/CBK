@@ -12,7 +12,10 @@ const browser = await chromium.launch({
 try {
   const p = await browser.newPage();
   p.setDefaultTimeout(15000);
+  const gateway = process.env.PAYTM_TEST === '1';
+  const order = 'SB' + 'a'.repeat(32);
   const site = {
+    paytm: gateway ? 'live' : null,
     brand: 'Akhilesh Tour & Travels',
     phone: '9999999999',
     routes: [{ from: 'Ayodhya', to: 'Lucknow', km: 150 }],
@@ -33,6 +36,25 @@ try {
     const { op, args } = route.request().url().includes('map-checkout')
       ? { op: 'hold', args: input }
       : input;
+    if (op === 'start') {
+      assert.equal(input.token, 'abc');
+      r.gateway.state = 'pending';
+      return route.fulfill({
+        json: {
+          mid: 'Merchant123',
+          order,
+          environment: 'live',
+          txnToken: 'mock-checkout',
+        },
+      });
+    }
+    if (op === 'check') {
+      assert.equal(input.order, order);
+      r.gateway.state = 'paid';
+      r.state = 'confirmed';
+      r.receipt = 'link';
+      return route.fulfill({ json: { ok: true } });
+    }
     if (op === 'calendar')
       return route.fulfill({
         json: Array.from({ length: 28 }, (_, i) => ({
@@ -46,6 +68,11 @@ try {
       r = {
         token: 'abc',
         state: 'hold',
+        pickup: 'Ayodhya',
+        destination: 'Lucknow',
+        gateway: gateway
+          ? { environment: 'live', state: 'ready', order }
+          : undefined,
         quote: {
           ...site,
           route: site.routes[0],
@@ -135,18 +162,53 @@ try {
   await p.getByLabel('Mobile').fill('9999999999');
 
   await p.locator('input[type=checkbox]').check();
-  await p.getByText(/Continue to UPI/).click();
-  await p.getByText(/Pay with UPI app/).waitFor();
-  assert.match(
-    await p.locator('a[href^="upi:"]').getAttribute('href'),
-    /am=250.00/,
-  );
-  await p.locator('.cxQR img').waitFor();
-  if (process.env.CX_SHOTS) await p.screenshot({ path: '/tmp/checkout14.png' });
-  await check();
-  await p.locator('input[inputmode=numeric]').fill('123456789012');
-  await p.getByText('Submit UTR').click();
-  await p.getByText('Payment under review').waitFor();
+  if (gateway) {
+    await p.getByText('Manual UPI', { exact: true }).click();
+    await p.getByText(/Continue to UPI/).waitFor();
+    await p.getByText('Paytm UPI', { exact: true }).click();
+    await p.getByText(/Continue to Paytm/).click();
+    await p.getByText(/Pay via Paytm/).waitFor();
+    assert.equal(form.channel, 'paytm');
+    assert.equal(await p.locator('.cxQR').count(), 0);
+    const host = 'http://localhost:5388/book/demo';
+    await p.route('https://secure.paytmpayments.com/**', async (route) => {
+      const parsed = new URLSearchParams(route.request().postData());
+      assert.equal(parsed.get('orderId'), order);
+      assert.equal(parsed.get('txnToken'), 'mock-checkout');
+      await route.fulfill({
+        status: 303,
+        headers: { location: host + '#paytm=' + order },
+      });
+    });
+    for (const width of [320, 390, 768, 1366]) {
+      await p.setViewportSize({ width, height: 890 });
+      await check();
+      await p.waitForTimeout(400);
+      if (process.env.CX_SHOTS)
+        await p.screenshot({ path: '/tmp/pg' + width + '.png' });
+    }
+    await p.setViewportSize({ width: 390, height: 890 });
+    await p.getByText(/Pay via Paytm/).click();
+    await p.getByText('Booking confirmed', { exact: true }).waitFor();
+    await p.getByText('Open booking receipt').waitFor();
+    await check();
+    await p.waitForTimeout(450);
+    if (process.env.CX_SHOTS) await p.screenshot({ path: '/tmp/pgdone.png' });
+  } else {
+    await p.getByText(/Continue to UPI/).click();
+    await p.getByText(/Pay with UPI app/).waitFor();
+    assert.match(
+      await p.locator('a[href^="upi:"]').getAttribute('href'),
+      /am=250.00/,
+    );
+    await p.locator('.cxQR img').waitFor();
+    if (process.env.CX_SHOTS)
+      await p.screenshot({ path: '/tmp/checkout14.png' });
+    await check();
+    await p.locator('input[inputmode=numeric]').fill('123456789012');
+    await p.getByText('Submit UTR').click();
+    await p.getByText('Payment under review').waitFor();
+  }
   console.log('guest passed', form.total);
 } finally {
   await browser.close();

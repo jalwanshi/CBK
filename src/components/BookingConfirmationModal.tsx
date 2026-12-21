@@ -56,8 +56,10 @@ export function BookingConfirmationModal({
     money: ReturnType<typeof bookingFinance>;
   } | null>(null);
   const [failed, fail] = useState(false);
+  const [manual, setManual] = useState('');
   const [attempt, retry] = useState(0);
   useEffect(() => {
+    setManual('');
     setResult(null);
     fail(false);
     if (!data || data.isDraft || data.isOfflineQueued) return;
@@ -65,12 +67,18 @@ export function BookingConfirmationModal({
     let active = true;
     async function load() {
       if (!supabase || !navigator.onLine) throw Error();
-      const token = await supabase.rpc('receipt_link_v9', { p_id: source.booking.id });
-      if (token.error || typeof token.data !== 'string' || !token.data) throw Error();
-      const read = await supabase.rpc('read_receipt_v9', { p_token: token.data });
+      const token = await supabase.rpc('receipt_link_v9', {
+        p_id: source.booking.id,
+      });
+      if (token.error || typeof token.data !== 'string' || !token.data)
+        throw Error();
+      const read = await supabase.rpc('read_receipt_v9', {
+        p_token: token.data,
+      });
       if (read.error || !read.data) throw Error();
       const money = bookingFinance(read.data);
-      const url = window.location.origin + '/receipt/' + encodeURIComponent(token.data);
+      const url =
+        window.location.origin + '/receipt/' + encodeURIComponent(token.data);
       if (active) setResult({ source, url, money });
     }
     void load().catch(() => {
@@ -98,7 +106,8 @@ export function BookingConfirmationModal({
     balanceDue: due,
     bookingFee: fee,
     bookingFeePaid: feePaid,
-    adjustableAdvancePaid: money?.adjustableFarePayments ?? data.adjustableAdvancePaid,
+    adjustableAdvancePaid:
+      money?.adjustableFarePayments ?? data.adjustableAdvancePaid,
     receiptUrl: link?.url,
   });
   const title = data.isOfflineQueued
@@ -111,9 +120,10 @@ export function BookingConfirmationModal({
   async function copy(value: string) {
     try {
       await navigator.clipboard.writeText(value);
+      setManual('');
       showToast({ message: c.receiptCopiedToast });
     } catch {
-      window.prompt(c.copyLinkButton, value);
+      setManual(value);
     }
   }
   async function share() {
@@ -158,14 +168,21 @@ export function BookingConfirmationModal({
             <span>{b.customer?.phone}</span>
           </div>
           <p>
-            {t.bookingV3.fields.bookingDate} · {formatDateDDMMYYYY(b.booking_date ?? b.created_at)}
+            {t.bookingV3.fields.bookingDate} ·{' '}
+            {formatDateDDMMYYYY(b.booking_date ?? b.created_at)}
           </p>
           <p>
             {b.vehicle?.name} · {b.vehicle?.reg_number}{' '}
             {b.vehicle?.fuel_type && t.vehicles.fuelTypes[b.vehicle.fuel_type]}
           </p>
-          <strong>{[b.pickup, data.stopsText, b.drop_place].filter(Boolean).join(' → ')}</strong>
-          <p>{data.scheduleLabel || formatTripDateSpan(b.start_at, b.end_at)}</p>
+          <strong>
+            {[b.pickup, data.stopsText, b.drop_place]
+              .filter(Boolean)
+              .join(' → ')}
+          </strong>
+          <p>
+            {data.scheduleLabel || formatTripDateSpan(b.start_at, b.end_at)}
+          </p>
           <div className="grid grid-cols-3 gap-1 rounded-xl bg-[var(--accent-soft)] p-2 text-center text-xs">
             <div>
               {t.bookingV3.fields.estimatedFare}
@@ -185,8 +202,8 @@ export function BookingConfirmationModal({
           </div>
           {fee > 0 && (
             <p>
-              {t.bookingV3.advanceOptions.bookingFeeAmountLabel} {formatINR(fee)} ·{' '}
-              {t.bookings.paidLabel} {formatINR(feePaid)}
+              {t.bookingV3.advanceOptions.bookingFeeAmountLabel}{' '}
+              {formatINR(fee)} · {t.bookings.paidLabel} {formatINR(feePaid)}
             </p>
           )}
         </section>
@@ -202,10 +219,10 @@ export function BookingConfirmationModal({
         {link && (
           <div className="flex flex-wrap gap-2 print:hidden">
             <a className={btn} href={link.url} target="_blank" rel="noreferrer">
-              {c.openReceiptButton}
+              <Icon name="receipt" size={16} /> {c.openReceiptButton}
             </a>
             <button className={btn} onClick={() => void copy(link.url)}>
-              {c.copyLinkButton}
+              <Icon name="copy" size={16} /> {c.copyLinkButton}
             </button>
             <a
               className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--success)] font-bold text-[var(--on-success)]"
@@ -217,12 +234,22 @@ export function BookingConfirmationModal({
               {c.shareWhatsappReceipt}
             </a>
             <button className={btn} onClick={() => void share()}>
-              {t.bill.shareButton}
+              <Icon name="share" size={16} /> {t.bill.shareButton}
             </button>
             <button className={btn} onClick={() => window.print()}>
-              {t.bill.printButton}
+              <Icon name="print" size={16} /> {t.bill.printButton}
             </button>
           </div>
+        )}
+        {manual && (
+          <textarea
+            className="manualCopy54 print:hidden"
+            aria-label={c.copyLinkButton}
+            readOnly
+            autoFocus
+            onFocus={(e) => e.currentTarget.select()}
+            value={manual}
+          />
         )}
         {!data.hideViewBooking && !data.isOfflineQueued && b.id && (
           <Link className={btn} to={'/bookings/' + b.id} onClick={onClose}>

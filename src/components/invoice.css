@@ -511,3 +511,80 @@
     }
   }
 }
+#bill-sheet.sb-invoice .iv-summary54 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: white;
+  padding: 16px var(--pad);
+  border-bottom: 1px solid var(--line);
+  gap: 8px;
+}
+#bill-sheet.sb-invoice .iv-summary54 > div {
+  display: grid;
+  gap: 3px;
+  align-content: center;
+  padding: 10px;
+  background: var(--soft);
+  border-radius: 10px;
+}
+#bill-sheet.sb-invoice .iv-summary54 > div:last-child {
+  background: var(--ink);
+  color: white;
+}
+#bill-sheet.sb-invoice .iv-summary54 > div[data-paid='true'] {
+  background: #126249;
+}
+#bill-sheet.sb-invoice .iv-summary54 small {
+  font-size: 11px;
+  font-weight: 650;
+}
+#bill-sheet.sb-invoice .iv-summary54 strong {
+  font-size: clamp(14px, 3.6cqi, 20px);
+  letter-spacing: -0.025em;
+}
+#bill-sheet.sb-invoice .iv-summary54 > div:last-child strong {
+  color: var(--gold);
+}
+#bill-sheet.sb-invoice .iv-summary54 > div[data-paid='true'] strong {
+  color: white;
+}
+#bill-sheet.sb-invoice .iv-money li {
+  align-items: baseline;
+  overflow-wrap: anywhere;
+}
+#bill-sheet.sb-invoice .iv-money li > span:last-child {
+  max-width: 45%;
+}
+#bill-sheet.sb-invoice header aside span {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 40px;
+  border: 1px solid currentColor;
+}
+@container paper (max-width:420px) {
+  #bill-sheet.sb-invoice .iv-summary54 {
+    gap: 5px;
+    padding: 12px 10px;
+  }
+  #bill-sheet.sb-invoice .iv-summary54 > div {
+    padding: 9px 6px;
+  }
+  #bill-sheet.sb-invoice .iv-summary54 small {
+    font-size: 10px;
+  }
+}
+@media print {
+  #bill-sheet.sb-invoice .iv-summary54 {
+    display: none;
+  }
+  #bill-sheet.sb-invoice .iv-money li {
+    break-inside: avoid;
+  }
+}
+#bill-sheet.sb-invoice .iv-summary54 small {
+  color: var(--muted);
+  letter-spacing: 0.025em;
+}
+#bill-sheet.sb-invoice .iv-summary54 > div:last-child small {
+  color: white;
+}

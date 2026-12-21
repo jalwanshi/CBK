@@ -1,3 +1,7 @@
+# SafarBook 5.4
+
+Read PAYTM.md first for the 5.2 upgrade, mobile checkout, merchant setup and GitHub steps. Older notes below describe earlier releases.
+
 # SafarBook V5.2 · 0.5.2
 
 Full private source release for the existing SafarBook Connect app. The ZIP includes your frontend .env.local and points at the existing Supabase project. Keep it private. Use a staging project to test actions that modify records.

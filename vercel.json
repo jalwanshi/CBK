@@ -60,7 +60,7 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "base-uri 'self'; frame-ancestors 'none'; object-src 'none'; script-src 'self' 'unsafe-inline'; form-action 'self'"
+          "value": "base-uri 'self'; frame-ancestors 'none'; object-src 'none'; script-src 'self' 'unsafe-inline'; form-action 'self' https://secure.paytmpayments.com https://securestage.paytmpayments.com https://ashthrbatpswvqldpqmv.supabase.co"
         }
       ]
     }

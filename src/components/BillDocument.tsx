@@ -236,6 +236,22 @@ export function BillDocument({
           <span>{statusLabel}</span>
         </aside>
       </header>
+      {!cancelled && !isBookingFeeInvoice && !paymentReceiptMode && (
+        <div className="iv-summary54">
+          <div>
+            <small>{t.bookings.totalLabel}</small>
+            <strong>{formatINR(snapshot.amounts.total)}</strong>
+          </div>
+          <div>
+            <small>{t.bookings.paidLabel}</small>
+            <strong>{formatINR(totalReceived)}</strong>
+          </div>
+          <div data-paid={paid}>
+            <small>{label}</small>
+            <strong>{value}</strong>
+          </div>
+        </div>
+      )}
       <section className="iv-meta">
         <div>
           <small>{t.bill.billNoLabel}</small>
@@ -483,9 +499,11 @@ export function BillDocument({
                       {formatDateDDMMYYYY(p.paid_on)} ·{' '}
                       {t.bookings.paymentModes[p.mode]}
                       {p.reference
-                        ? p.mode === 'upi' && /^\d{12}$/.test(p.reference)
-                          ? ' · UTR ••••' + p.reference.slice(-4)
-                          : ' (' + p.reference + ')'
+                        ? /^PTM-/i.test(p.reference)
+                          ? ' · Paytm ••••' + p.reference.slice(-4)
+                          : p.mode === 'upi' && /^\d{12}$/.test(p.reference)
+                            ? ' · UTR ••••' + p.reference.slice(-4)
+                            : ' (' + p.reference + ')'
                         : ''}
                       {p.allocation === 'booking_fee' ||
                       p.adjusts_bill === false
@@ -507,7 +525,7 @@ export function BillDocument({
           </div>
 
           <aside>
-            {adjustablePaid > 0 && (
+            {adjustablePaid > 0 && adjustablePaid !== totalReceived && (
               <p>
                 <span>{t.bill.farePaidLabel}</span>
                 <b>{formatINR(adjustablePaid)}</b>

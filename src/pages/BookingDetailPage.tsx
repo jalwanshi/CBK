@@ -741,7 +741,7 @@ export function BookingDetailPage() {
           <Icon name="chevronRight" size={16} />
         </button>
         {/* SECTION 1: Booking Header, Vehicle Card & Independent Statuses */}
-        <section className={cardClass}>
+        <section className={cardClass + " detail54"}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="inline-flex items-center rounded-lg border border-[var(--border)] bg-[var(--surface-sunken)] px-2.5 py-1 font-mono text-xs font-bold text-[var(--text)]">
               {bookingNo}

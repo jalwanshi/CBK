@@ -208,7 +208,7 @@ create or replace function auth.uid() returns uuid language sql as $$select coal
     '008_owner_reset',
     '009_booking_receipt',
     '010_control',
-    '011_admin_directory','012_admin_activity','013_connect','014_map_checkout',
+    '011_admin_directory','012_admin_activity','013_connect','014_map_checkout','015_paytm',
   ]) {
     step = n;
     await db.exec(fs.readFileSync('supabase/migrations/' + n + '.sql', 'utf8'));

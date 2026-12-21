@@ -101,3 +101,12 @@ V5.1 implements free admin controls, approval, app PIN, resumed owner reviews, v
 
 ## Connect
 Added branded storefronts, holds, manual UTR review, advance ledger, online receipts and invoice links. See CONNECT.md for migration 013, reminders deployment, test steps and limits. No production changes applied.
+
+## V5.2 schedule update
+Pickup and end calendars, time validation, duration and availability summary. Build and 103 tests passed. Simulated guest checks covered overnight, month boundary, same-day and checkout. Next check Safari and Android on staging.
+
+## 5.3 • Connect checkout
+Added per-owner Paytm UPI, mandatory UTR for manual payments, payment review, tracking and a receipt label. Added migration 015, optional reconciliation and setup scripts. Local build, unit checks, database suite and simulated checkout tests passed. Next, follow PAYTM.md with the operator's test MID before live activation. No remote changes applied.
+
+## 5.4 • Bookings and documents
+Updated owner cards, form, booking detail, confirmation, invoice list, invoice, public receipt, payment actions and copy fallback. No change to pricing, SQL or deployed services. On an existing 5.3 installation only the web release is required. Check a booking with an outstanding balance, print and WhatsApp on a phone, and verify a paid invoice. Browser fixture check with npx playwright install chromium followed by node tests/documents54.mjs.
