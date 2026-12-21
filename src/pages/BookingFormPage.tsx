@@ -1733,7 +1733,7 @@ export function BookingFormPage() {
             <span>
               {mobile('step')} {step} / 6
             </span>
-            <strong>{STEP_LABELS[step - 1].label}</strong>
+            <strong className="flex items-center gap-1.5"><Icon size={16} name={(['user','calendar','car','rupee','wallet','checkCircle'] as const)[step-1]}/>{STEP_LABELS[step - 1].label}</strong>
           </header>
           <div
             aria-hidden="true"

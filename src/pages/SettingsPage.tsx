@@ -1,3 +1,4 @@
+import { workspaceCopy } from '../i18n/translations';
 import {SettingsAccess} from '../components/Access';
 import {OwnerCleanup} from '../components/OwnerCleanup'
 import {version} from '../../package.json'
@@ -35,7 +36,7 @@ import { supabase } from '../lib/supabase';
 
 export function SettingsPage() {
   const { signOut } = useAuth();
-  const { t } = usePreferences();
+  const { t,lang } = usePreferences();
   const navigate = useNavigate();
 
   const [downloadingTable, setDownloadingTable] = useState<
@@ -135,10 +136,15 @@ export function SettingsPage() {
   }
 
   return (
-    <Page title={t.settings.title} subtitle={t.settings.subtitle} backTo="/more"><SettingsAccess/>
-      <div data-testid="background-settings" className="rounded-[var(--card-radius)] border-2 border-[var(--accent)] overflow-hidden"><PushSettings/></div>
+    <Page title={t.settings.title} subtitle={t.settings.subtitle} backTo="/more" className="preferences52">
+<nav className="jump52" aria-label={t.settings.title}>
+{([['security','shield','MPIN'],['reminders','bell',workspaceCopy[lang].alerts],['display','language',workspaceCopy[lang].display],['backup','download',workspaceCopy[lang].backup]] as const).map(([key,icon,label])=>
+<button type="button" key={key} onClick={()=>{const el=document.getElementById('pref-'+key);el?.focus({preventScroll:true});el?.scrollIntoView({block:'start'})}}><Icon name={icon}/>{label}</button>)}
+</nav>
+<div tabIndex={-1} id="pref-security"><SettingsAccess/></div>
+      <div tabIndex={-1} id="pref-reminders" data-testid="background-settings" className="rounded-[var(--card-radius)] border-2 border-[var(--accent)] overflow-hidden"><PushSettings/></div>
       {/* Language & Theme */}
-      <section
+      <section tabIndex={-1} id="pref-display"
         className="space-y-3 rounded-[var(--card-radius)] border border-[var(--border)] bg-[var(--surface)] p-[var(--card-padding)]"
         style={{ boxShadow: 'var(--shadow-sm)' }}
       >
@@ -253,7 +259,7 @@ export function SettingsPage() {
       </section>
 
       <ReminderOptions/>
-      <BackupPanel/>
+      <div tabIndex={-1} id="pref-backup"><BackupPanel/></div>
       <OwnerCleanup/>
       {/* CSV Backup Download */}
       <section

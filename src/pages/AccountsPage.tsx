@@ -1,3 +1,4 @@
+import {useDecision} from '../components/useDecision';
 import {PaymentBreakdown} from '../components/PaymentBreakdown'
 import {enqueueOfflineMutation} from '../lib/offlineSync';import {makeIdempotencyKey} from '../lib/paymentService';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
@@ -60,6 +61,7 @@ function shiftMonthYm(ym: string, delta: number): string {
 }
 
 export function AccountsPage() {
+  const {ask,decision}=useDecision();
   const { user } = useAuth();
   const { t,lang } = usePreferences();
 
@@ -321,7 +323,7 @@ export function AccountsPage() {
       if(!navigator.onLine&&!editing){
        const key=makeIdempotencyKey('exp')
        await enqueueOfflineMutation({kind:'record_expense',summary:form.type+' · '+formatINR(amt),id:key,idempotencyKey:key,payload:{...v3Payload,owner_id:user.id,idempotencyKey:key}})
-       setModalOpen(false);window.alert(t.bookingV3.sync.offlineNotice);return
+       setModalOpen(false);void ask(t.bookingV3.sync.offlineNotice);return
       }
       if (editing) {
         let { data, error: updErr } = await supabase
@@ -387,7 +389,7 @@ export function AccountsPage() {
   }
 
   async function handleDelete(expense: Expense) {
-    if (!supabase || !window.confirm(t.accounts.deleteConfirm)) return;
+    if (!supabase || !await ask(t.accounts.deleteConfirm+'\n'+formatINR(Number(expense.amount)),t.common.delete,true)) return;
     setDeletingId(expense.id);
     setError(null);
     try {
@@ -1023,6 +1025,7 @@ export function AccountsPage() {
           </div>
         </form>
       </Modal>
+    {decision}
     </Page>
   );
 }

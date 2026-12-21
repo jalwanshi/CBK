@@ -1,3 +1,6 @@
+import { workspaceCopy } from '../i18n/translations';
+import {useDecision} from '../components/useDecision';
+import { DirectorySearch } from '../components/DirectorySearch';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { PlusIcon, RouteIcon } from '../components/Icons';
 import { Modal } from '../components/Modal';
@@ -32,8 +35,9 @@ function parseOptionalPrice(raw: string): number | null | 'invalid' {
 }
 
 export function RoutesPage() {
+  const {ask,decision}=useDecision();
   const { user } = useAuth();
-  const { t } = usePreferences();
+  const { t, lang } = usePreferences();
 
   const [routes, setRoutes] = useState<RouteItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -176,7 +180,7 @@ export function RoutesPage() {
   }
 
   async function handleDelete(route: RouteItem) {
-    if (!supabase || !window.confirm(t.routes.deleteConfirm)) return;
+    if (!supabase || !await ask(t.routes.deleteConfirm+'\n'+route.from_place+' → '+route.to_place,t.common.delete,true)) return;
     setDeletingId(route.id);
     setError(null);
     try {
@@ -211,14 +215,19 @@ export function RoutesPage() {
     </button>
   );
 
+  const [query,setQuery]=useState('')
+  const normal=(v:string)=>v.toLowerCase().replace(/[-\s]+/g,'')
+  const matches=routes.filter(v=>normal([v.from_place,v.to_place].join(' ')).includes(normal(query)))
+  const hint=workspaceCopy[lang].route;
   return (
     <Page
       title={t.routes.title}
-      subtitle={t.routes.subtitle}
+      className="inventory52"
       backTo="/more"
       actions={topAddAction}
     >
 
+      {!loading && !error && routes.length>0 && <DirectorySearch label={t.routes.title} hint={hint} change={setQuery} value={query} count={matches.length} total={routes.length}/>}
       {loading ? (
         <LoadingState />
       ) : error ? (
@@ -227,11 +236,11 @@ export function RoutesPage() {
         <EmptyState
           icon={<RouteIcon className="h-7 w-7" />}
           title={t.routes.emptyTitle}
-          description={t.routes.emptyDescription}
+          description={t.routes.emptyDescription} actionLabel={t.routes.addButton} onAction={openNewModal}
         />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
-          {routes.map((route) => (
+          {matches.map((route) => (
             <article
               key={route.id}
               className="flex flex-col justify-between rounded-[var(--card-radius)] border border-[var(--border)] bg-[var(--surface)] p-[var(--card-padding)]"
@@ -239,7 +248,7 @@ export function RoutesPage() {
             >
               <div>
                 <h2 className="text-base font-bold text-[var(--text)]">
-                  {route.from_place} → {route.to_place}
+                  <span className="legs52"><span>{route.from_place}</span><span>{route.to_place}</span></span>
                 </h2>
 
                 <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-[var(--surface-sunken)] p-3 text-sm tabular-nums">
@@ -405,6 +414,7 @@ export function RoutesPage() {
           </div>
         </form>
       </Modal>
+    {decision}
     </Page>
   );
 }

@@ -206,15 +206,12 @@ try {
   await visit('online');
   await p.getByText('My booking website').waitFor();
   await p.locator('.cxCheck input').check();
-  await p.getByLabel('From', { exact: true }).fill('Ayodhya');
-  await p.getByLabel('To', { exact: true }).fill('Lucknow');
-  await p.getByLabel('KM', { exact: true }).fill('150');
   await p.locator('.cx textarea').fill('Call for changes');
   const call = p.waitForRequest(
     (r) => r.url().includes('connect_owner') && r.postDataJSON().op === 'save',
   );
   await p.getByText('Save & publish').click();
-  assert.equal((await call).postDataJSON().args.routes[0].km, 150);
+  assert.deepEqual((await call).postDataJSON().args.routes, []);
   tables.connect_owner.requests = [
     {
       state: 'review',
@@ -240,6 +237,7 @@ try {
   await p.getByText(/Reviews ·/).click();
   await p.getByText('Refresh requests').click();
   await p.locator('.cx select').selectOption('confirm');
+  assert.ok(!(await p.locator('body').innerText()).includes('Tester'));
   for (const box of await p.locator('.cxCheck input').all()) await box.check();
   const check = p.waitForRequest(
     (r) =>

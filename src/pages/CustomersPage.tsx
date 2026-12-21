@@ -1,3 +1,4 @@
+import { DirectorySearch } from '../components/DirectorySearch';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { BookingStatusBadge } from '../components/BookingStatusBadge';
@@ -354,32 +355,11 @@ export function CustomersPage() {
   return (
     <Page
       title={t.customers.title}
-      subtitle={t.customers.subtitle}
+      className="inventory52"
       backTo="/more"
       actions={topAddAction}
     >
-      {customers.length > 0 ? (
-        <div className="relative">
-          <SearchIcon className="pointer-events-none absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-[var(--text-muted)]" />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t.customers.searchPlaceholder}
-            className="min-h-[48px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] pr-24 pl-11 text-base text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--primary)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/20"
-          />
-          {search ? (
-            <button
-              type="button"
-              onClick={() => setSearch('')}
-              className="absolute top-1/2 right-1 inline-flex min-h-[44px] min-w-[44px] -translate-y-1/2 items-center justify-center rounded-lg px-2.5 text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--surface-sunken)]"
-            >
-              {t.common.clear}
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-
+      {customers.length>0 && !loading && !error && <DirectorySearch label={t.customers.title} hint={t.customers.searchPlaceholder} change={setSearch} value={search} count={filteredCustomers.length} total={customers.length}/>}
       {loading ? (
         <LoadingState />
       ) : error ? (
@@ -415,7 +395,7 @@ export function CustomersPage() {
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-start gap-3">
                       <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--primary)] text-sm font-bold text-[var(--on-primary)]">
-                        {(customer.name?.trim().slice(0, 2) || 'CU').toUpperCase()}
+                        {(customer.name?.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('') || 'CU').toUpperCase()}
                       </span>
                       <div className="min-w-0">
                         <h2 className="break-words text-base leading-snug font-bold text-[var(--text)]">
@@ -460,7 +440,7 @@ export function CustomersPage() {
                   </div>
                 </div>
 
-                <div className="mt-4 flex flex-wrap gap-2">
+                <div className="customerActions52 mt-4 flex flex-wrap gap-2">
                   {telHref ? (
                     <a
                       href={telHref}

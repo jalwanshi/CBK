@@ -24,7 +24,7 @@ export function EmptyState({
 }: EmptyStateProps) {
   return (
     <section
-      className="rounded-[var(--card-radius)] border border-[var(--border)] bg-[var(--surface)] p-6 text-center sm:p-10"
+      className="empty52 rounded-[var(--card-radius)] border border-[var(--border)] bg-[var(--surface)] p-6 text-center sm:p-10"
       style={{ boxShadow: 'var(--shadow-sm)' }}
     >
       <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--primary)] text-[var(--on-primary)] shadow-xs">

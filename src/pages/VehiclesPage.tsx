@@ -1,3 +1,6 @@
+import { workspaceCopy } from '../i18n/translations';
+import {useDecision} from '../components/useDecision';
+import { DirectorySearch } from '../components/DirectorySearch';
 import { VehiclePhoto } from '../components/VehiclePhoto';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Icon } from '../components/Icon';
@@ -82,8 +85,9 @@ function createInitialForm(existingCount: number, vehicle?: Vehicle | null): Veh
 }
 
 export function VehiclesPage() {
+  const {ask,decision}=useDecision();
   const { user } = useAuth();
-  const { t } = usePreferences();
+  const { t, lang } = usePreferences();
 
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [loading, setLoading] = useState(true);
@@ -294,7 +298,7 @@ export function VehiclesPage() {
 
   async function handleToggleActive(vehicle: Vehicle) {
     if (!supabase) return;
-    if (vehicle.active && !window.confirm(t.vehicles.deactivateConfirm)) {
+    if (vehicle.active && !await ask(t.vehicles.deactivateConfirm+'\n'+vehicle.name+' · '+vehicle.reg_number,t.vehicles.deactivateButton,true)) {
       return;
     }
     setTogglingId(vehicle.id);
@@ -362,10 +366,14 @@ export function VehiclesPage() {
     </button>
   );
 
+  const [query,setQuery]=useState('')
+  const normal=(v:string)=>v.toLowerCase().replace(/[-\s]+/g,'')
+  const matches=visibleVehicles.filter(v=>normal([v.name,v.reg_number,v.fuel_type].join(' ')).includes(normal(query)))
+  const hint=workspaceCopy[lang].car;
   return (
     <Page
       title={t.vehicles.title}
-      subtitle={t.vehicles.subtitle}
+      className="inventory52"
       backTo="/more"
       actions={topAddAction}
     >
@@ -389,6 +397,7 @@ export function VehiclesPage() {
         </div>
       ) : null}
 
+      {!loading && !error && visibleVehicles.length>0 && <DirectorySearch label={t.vehicles.title} hint={hint} change={setQuery} value={query} count={matches.length} total={visibleVehicles.length}/>}
       {loading ? (
         <LoadingState variant="vehicles" />
       ) : error ? (
@@ -403,7 +412,7 @@ export function VehiclesPage() {
         />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
-          {visibleVehicles.map((vehicle) => {
+          {matches.map((vehicle) => {
             const signedPhoto = vehicle.photo_path
               ? signedUrls[vehicle.photo_path]
               : undefined;
@@ -848,6 +857,7 @@ export function VehiclesPage() {
           </div>
         </form>
       </Modal>
+    {decision}
     </Page>
   );
 }

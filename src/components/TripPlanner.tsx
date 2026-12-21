@@ -372,7 +372,7 @@ export default function TripPlanner({
               {name(n)}
             </button>
           ))}
-          <button
+          {!guest&&<button
             disabled={last >= 5}
             onClick={() =>
               restructure(
@@ -383,7 +383,7 @@ export default function TripPlanner({
           >
             <Icon name="plus" size={16} />
             {t.via}
-          </button>
+          </button>}
           <button
             aria-label={t.swap}
             onClick={() => restructure([...stops].reverse(), last - i)}

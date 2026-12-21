@@ -1,3 +1,4 @@
+import {useDecision} from '../components/useDecision';
 import { lifecycle } from '../i18n/translations';
 import { separateInvoiceTotal } from '../lib/fare';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
@@ -53,6 +54,7 @@ import type {
 const BILL_BOOKING_SELECT = '*, vehicle:vehicles(*), customer:customers(*), payments(*)';
 
 export function BillPage() {
+  const {ask,decision,title:confirmText}=useDecision();
   const { id: bookingParamId, billId: billParamId } = useParams<{
     id?: string;
     billId?: string;
@@ -522,8 +524,8 @@ export function BillPage() {
     if (!bill || !booking || !supabase || printing || bill.status !== 'draft' || !navigator.onLine)
       return;
     if (
-      !window.confirm(
-        words.lock + ' ' + bill.bill_number + ' · ' + formatINR(Number(bill.total_amount)),
+      !await ask(
+        words.lock + ' ' + bill.bill_number + ' · ' + formatINR(Number(bill.total_amount)),confirmText,
       )
     )
       return;
@@ -1348,6 +1350,7 @@ export function BillPage() {
         onClose={() => setDeleteModalOpen(false)}
         onConfirmDelete={handleDeleteBill}
       />
+    {decision}
     </Page>
   );
 }
@@ -1375,16 +1378,17 @@ function ShareControls({
       : lang === 'hinglish'
         ? ['Link band karein', 'Naya link banayein', 'Link valid hai', 'Link band hai']
         : ['Revoke link', 'Create new link', 'Link valid until', 'Link inactive'];
+  const {ask,decision}=useDecision();
   const active = validLink(bill);
   async function change() {
-    if (!supabase || busy || !navigator.onLine || !confirm(words[active ? 0 : 1] + '?')) return;
+    if (!supabase || busy || !navigator.onLine || !await ask(words[active ? 0 : 1] + '?',words[active ? 0 : 1],active)) return;
     setBusy(true);
     try {
       const { data, error } = await supabase.rpc('manage_bill_link_v4', {
         p_bill: bill.id,
         p_revoke: active,
       });
-      if (error) window.alert(error.message);
+      if (error) void ask(error.message);
       else onUpdate(data);
     } finally {
       setBusy(false);
@@ -1392,6 +1396,7 @@ function ShareControls({
   }
   return (
     <div className="flex flex-wrap items-center justify-between gap-1 text-xs text-[var(--text-muted)] print:hidden">
+      {decision}
       <span>
         {active
           ? words[2] + ' ' + new Date(bill.link_expires_at!).toLocaleDateString('en-IN')

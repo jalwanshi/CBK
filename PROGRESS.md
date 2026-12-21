@@ -1,3 +1,9 @@
+# SafarBook V5.2
+
+- Updated More, Settings, directories, account totals, calendar, profile, booking progress, booking actions and receipts. Added vehicle and route lookup, shared decision sheets and localized labels. Connect and the original navy and gold theme are included.
+- Checked the production build, 103 unit tests, local database fixtures and simulated guest and owner checkout. Browser layout checks use synthetic data with no real transactions.
+- Next, follow START-HERE.md and verify installed PWA behavior and receipt printing on real devices. No new migration for the UI.
+
 # SafarBook v0.5.0
 
 Read [START-HERE.md](START-HERE.md) first. Existing users with owner controls and push should apply 007 only. Its checks run on server writes as well as offline replay. No records are voided by installing the migration. Includes mobile permission setup, map picker, reminder source, booking confirmation without invoice allocation, separate final issue and printing, owner correction for eligible early invoices, closed trip guards and collection reporting. Previous release notes follow.
@@ -92,3 +98,6 @@ Also applied 004 to a separate local fixture created using the original V3 migra
 
 Sync the previous installation, back up data, and validate on a staging copy. Test real authentication, vehicle availability, payment reconciliation, receipt sharing and restore using START-HERE.md. Test an installed PWA on the actual phone. No live accounts, deployment settings or remote data were modified.
 V5.1 implements free admin controls, approval, app PIN, resumed owner reviews, verified cleanup, receipt restoration and broadcast dispatch. Read START-HERE.md before applying 010. Staging validation remains.
+
+## Connect
+Added branded storefronts, holds, manual UTR review, advance ledger, online receipts and invoice links. See CONNECT.md for migration 013, reminders deployment, test steps and limits. No production changes applied.

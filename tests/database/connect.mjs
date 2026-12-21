@@ -39,7 +39,40 @@ export async function testConnect(db, one, assert) {
   await reject(() => owner('list'));
   assert.equal((await guest('cars', info))[0].available, true);
   await reject(() => guest('hold', { ...info, total: 1 }));
-  const { token } = await guest('hold', info);
+  await reject(() => guest('hold', info));
+  await reject(() => one('select connect_map_hold($1)', [info]));
+  const cal = await guest('calendar', {
+    slug: site.slug,
+    month: info.start.slice(0, 7) + '-01',
+    days: 0,
+    pickup: '09:00',
+    drop: '18:00',
+  });
+  assert.ok(cal.length >= 28 && cal.some((d) => d.count === 1));
+  const hold = async (args) => {
+    await db.exec('set role service_role');
+    const result = (
+      await one('select connect_map_hold($1) x', [
+        {
+          ...args,
+          meters: 150000,
+          seconds: 7900,
+          previewKm: 150,
+          points: [
+            { lat: 26.8, lon: 82, label: 'A' },
+            { lat: 26.8, lon: 81, label: 'B' },
+          ],
+        },
+      ])
+    ).x;
+    await db.exec('set role anon');
+    return result;
+  };
+  await reject(() => hold({ ...info, total: 1 }));
+  const { token } = await hold(info);
+  await db.exec('set role authenticated');
+  assert.equal((await owner('list')).requests.length, 0);
+  await db.exec('set role anon');
   assert.equal((await guest('cars', info))[0].available, false);
   const status = await guest('status', { token });
   assert.equal(status.quote.advance, 250);
@@ -49,14 +82,33 @@ export async function testConnect(db, one, assert) {
   await guest('submit', { token, utr });
   await db.exec('set role authenticated');
   await reject(() => owner('confirm', { token, utr }));
+  const pending = (await owner('list')).requests[0];
+  await reject(() =>
+    owner('confirm', {
+      token: pending.token,
+      utr,
+      credit: false,
+      matched: true,
+    }),
+  );
+  assert.notEqual(pending.token, token);
+  assert.ok(
+    !pending.phone &&
+      !pending.rider &&
+      !pending.pickup &&
+      !pending.quote.route_map,
+  );
+  await reject(() => guest('status', { token: pending.token }));
   const result = await owner('confirm', {
-    token,
+    token: pending.token,
     utr,
     credit: true,
     matched: true,
   });
   const req = result.requests[0];
   assert.equal(req.state, 'confirmed');
+  assert.equal(req.phone, info.phone);
+  assert.equal(req.rider, info.name);
   assert.equal(
     Number(
       (await one("select amount from payments where reference='123456789012'"))
@@ -69,10 +121,15 @@ export async function testConnect(db, one, assert) {
     250,
   );
   await reject(() =>
-    owner('confirm', { token, utr, credit: true, matched: true }),
+    owner('confirm', {
+      token: pending.token,
+      utr,
+      credit: true,
+      matched: true,
+    }),
   );
   assert.equal((await guest('cars', info))[0].available, false);
-  const other = await guest('hold', {
+  const other = await hold({
     ...info,
     start: info.end,
     end: new Date(Date.parse(info.end) + 86400000).toISOString(),
@@ -82,6 +139,7 @@ export async function testConnect(db, one, assert) {
   assert.equal((await guest('status', other)).quote.advance, 175);
   await reject(() => guest('submit', { ...other, utr }));
   assert.equal((await guest('status', { token })).invoice, null);
+  await db.exec('set role authenticated');
   const id = req.booking;
   await reject(() =>
     one("select * from get_or_create_bill_for_booking($1,'{}',5000)", [id]),

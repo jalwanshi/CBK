@@ -1,3 +1,26 @@
+# SafarBook V5.2 · 0.5.2
+
+Full private source release for the existing SafarBook Connect app. The ZIP includes your frontend .env.local and points at the existing Supabase project. Keep it private. Use a staging project to test actions that modify records.
+
+## Run locally with Node 24
+
+```sh
+npm ci && npm run build && npm run dev
+```
+
+Open the Local URL printed by Vite. For an existing installation through migration 014 and map-checkout there are no new database or function changes. For an installation through 013 follow CONNECT.md to finish the map upgrade. Never replay old migrations over an upgraded project.
+
+## Optional GitHub update
+
+From this folder run `bash scripts/push-connect.sh` if jalwanshi/CBK main already contains Connect 013. It clones main into a temporary folder, overlays the listed release files, runs checks and waits for PUSH. Review the diff for local or remote customizations before confirming. It excludes .env.local. A push does not deploy Supabase SQL or functions.
+
+## Quick check
+
+Switch light and dark themes. Use More to search by registration, customer phone and destination. Open the route delete sheet and choose Cancel. Check all four Settings shortcuts. On staging, review a round trip and verify the estimate, advance and balance on its receipt. Confirm that an unverified UTR alone never marks a payment received.
+
+## Historical setup notes
+For the Connect update, start with CONNECT.md. The notes below describe the earlier V5.1 base.
+
 # SafarBook V5.1 · 0.5.1
 
 Private upgrade for the existing V5 application. No subscriptions or checkout. Read this before earlier setup notes. The live database has not been changed.

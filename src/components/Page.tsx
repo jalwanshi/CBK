@@ -41,9 +41,9 @@ export function Page({
   }, [setOverrides]);
 
   return (
-    <div className={`min-w-0 space-y-[var(--section-gap)] ${className}`}>
+    <div className={`page52 min-w-0 space-y-[var(--section-gap)] ${className}`}>
       {subtitle ? (
-        <p className="text-caption text-[var(--text-muted)]">{subtitle}</p>
+        <p className="intro52 text-caption text-[var(--text-muted)]">{subtitle}</p>
       ) : null}
       {children}
     </div>

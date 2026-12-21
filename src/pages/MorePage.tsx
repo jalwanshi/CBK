@@ -1,4 +1,6 @@
-import {AdminLink} from '../components/Access';
+import { workspaceCopy } from '../i18n/translations';
+import { Icon as SymbolIcon } from '../components/Icon';
+import { AdminLink } from '../components/Access';
 import { useState, type ComponentType } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -8,7 +10,6 @@ import {
   LogoutIcon,
   RouteIcon,
   SettingsIcon,
-  UserIcon,
   UsersIcon,
   WalletIcon,
 } from '../components/Icons';
@@ -26,12 +27,17 @@ interface ManageLink {
 
 export function MorePage() {
   const { user, profile, signOut } = useAuth();
-  const { t } = usePreferences();
+  const { t, lang } = usePreferences();
   const navigate = useNavigate();
   const [loggingOut, setLoggingOut] = useState(false);
 
   const manageLinks: ManageLink[] = [
-    {to:"/online",title:"Online bookings",description:"My website, QR and UPI verification",icon:RouteIcon},
+    {
+      to: '/online',
+      title: workspaceCopy[lang].online,
+      description: workspaceCopy[lang].site,
+      icon: RouteIcon,
+    },
     {
       to: '/bills',
       title: t.bill.billsList.title,
@@ -77,13 +83,38 @@ export function MorePage() {
   }
 
   return (
-    <Page title={t.pages.more.title} subtitle={t.pages.more.subtitle}><AdminLink/>
+    <Page title={t.pages.more.title} className="more52">
+      <Link className="identity52" to="/profile">
+        <span>
+          {(profile?.business_name || profile?.full_name || 'SB')
+            .trim()
+            .split(/\s+/)
+            .slice(0, 2)
+            .map((w) => w[0])
+            .join('')
+            .toUpperCase()}
+        </span>
+        <div>
+          <small>{t.more.editProfile}</small>
+          <h2>{profile?.business_name || t.more.profileLink}</h2>
+          <p>
+            {[profile?.full_name, profile?.phone].filter(Boolean).join(' · ')}
+          </p>
+          <p>
+            {[profile?.garage_location, user?.email]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+        </div>
+        <ChevronRightIcon className="size-5" />
+      </Link>
+      <AdminLink />
       {/* Business Modules */}
       <section className="space-y-3">
         <h2 className="text-sm font-semibold text-[var(--text-muted)]">
           {t.more.manageTitle}
         </h2>
-        <div className="grid gap-3">
+        <div className="tiles52">
           {manageLinks.map(({ to, title, description, icon: Icon }) => (
             <Link
               key={to}
@@ -93,7 +124,11 @@ export function MorePage() {
             >
               <div className="flex min-w-0 items-center gap-3.5">
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--primary)] text-[var(--on-primary)]">
-                  <Icon className="h-6 w-6" />
+                  {to === '/online' ? (
+                    <SymbolIcon name="qrCode" size={24} />
+                  ) : (
+                    <Icon className="h-6 w-6" />
+                  )}
                 </div>
                 <div className="min-w-0">
                   <p className="break-words text-base leading-snug font-bold text-[var(--text)]">
@@ -107,38 +142,6 @@ export function MorePage() {
               <ChevronRightIcon className="h-5 w-5 shrink-0 text-[var(--accent)]" />
             </Link>
           ))}
-        </div>
-      </section>
-
-      {/* Owner Profile Summary */}
-      <section
-        className="rounded-[var(--card-radius)] border border-[var(--border)] bg-[var(--surface)] p-[var(--card-padding)]"
-        style={{ boxShadow: 'var(--shadow-sm)' }}
-      >
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 items-start gap-3.5">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--primary)] text-[var(--on-primary)]">
-              <UserIcon className="h-6 w-6" />
-            </div>
-            <div className="min-w-0">
-              <h2 className="break-words text-base leading-snug font-bold text-[var(--text)]">
-                {profile?.business_name || t.more.profileLink}
-              </h2>
-              <p className="break-words text-sm leading-snug text-[var(--text)] opacity-85">
-                {[profile?.full_name, profile?.phone].filter(Boolean).join(' · ')}
-              </p>
-              <p className="break-words text-xs leading-snug text-[var(--text-muted)]">
-                {[profile?.garage_location, user?.email].filter(Boolean).join(' · ')}
-              </p>
-            </div>
-          </div>
-
-          <Link
-            to="/profile"
-            className="inline-flex min-h-[var(--btn-height-compact)] shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-sunken)] px-4 text-sm font-semibold text-[var(--text)] transition-colors hover:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
-          >
-            {t.more.editProfile}
-          </Link>
         </div>
       </section>
 

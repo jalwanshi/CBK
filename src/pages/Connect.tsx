@@ -1,7 +1,6 @@
 import { lazy, Suspense, useState, useEffect, type ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
 import {
-  compress,
   Breakdown,
   Copy,
   QR,
@@ -19,7 +18,9 @@ import {
   toISTDateTimeInput as local,
 } from '../lib/format';
 import { Icon } from '../components/Icon';
-import { coord, mapKey } from '../lib/tripMap';
+import { supabase } from '../lib/supabase';
+import { formatDateTimeIST } from '../lib/format';
+import { duration, mapKey, type TripMap } from '../lib/tripMap';
 const Planner = lazy(() => import('../components/TripPlanner'));
 export default function Connect() {
   const { slug } = useParams();
@@ -93,7 +94,7 @@ function Shell({
         </a>
       </header>
       <nav>
-        {['Journey', 'Car', 'Details', 'Payment', 'Status'].map((x, i) => (
+        {['Dates', 'Car & map', 'Details', 'Payment', 'Status'].map((x, i) => (
           <span
             key={x}
             className={step >= i ? 'filled' : ''}
@@ -111,7 +112,7 @@ function Shell({
               {
                 [
                   'Plan your ride',
-                  'Choose your car',
+                  'Plan your route',
                   'Your journey',
                   'Reserve your ride',
                   'Your request',
@@ -145,61 +146,135 @@ function Loading({ error }: { error: string }) {
     </div>
   );
 }
+type Day = { day: string; count: number };
+const moveDay = (date: string, n: number) =>
+  new Date(Date.parse(date + 'T00:00:00Z') + n * 86400000)
+    .toISOString()
+    .slice(0, 10);
 function Search({ slug }: { slug: string }) {
+  const today = local(new Date()).slice(0, 10);
+  const [month, M] = useState(today.slice(0, 7) + '-01'),
+    [day, D] = useState(''),
+    [pickup, H] = useState('09:00'),
+    [drop, J] = useState('19:00'),
+    [days, Z] = useState(0);
   const [site, set] = useState<Site>(),
     [step, go] = useState(0),
     [busy, wait] = useState(false),
     [error, fail] = useState(''),
-    [index, choose] = useState(0),
     [round, toggle] = useState(true),
-    [start, S] = useState(''),
-    [end, E] = useState(''),
     [cars, list] = useState<Car[]>([]),
     [car, select] = useState<Car>(),
     [name, N] = useState(''),
     [phone, P] = useState(''),
-    [pickup, A] = useState(''),
-    [destination, B] = useState(''),
-    [maps, map] = useState(false);
+    [maps, map] = useState(false),
+    [road, R] = useState<TripMap>(),
+    [calendar, C] = useState<Day[]>(),
+    [retry, refresh] = useState(0);
+  const start = day + 'T' + pickup,
+    end = (day ? moveDay(day, days) : '') + 'T' + drop;
+  const valid =
+    !!pickup &&
+    !!drop &&
+    (days > 0 || pickup < drop) &&
+    (days < 30 || drop <= pickup);
   useEffect(() => {
     rpc<Site>('guest', 'site', { slug })
       .then(set)
       .catch((e) => fail(e.message));
   }, [slug]);
-  if (!site) return <Loading error={error} />;
-  const route = site.routes[index],
-    type = round ? 'round_trip' : 'one_way';
-  const data = { slug, route, type, start: iso(start), end: iso(end) };
-  const quote = (v: Car): Quote => ({
-    ...site,
-    route,
-    type,
-    upi: '',
-    car: v.name,
-    ...webFare(v.base, v.rate, route.km, round),
-  });
-  async function next() {
-    wait(true);
+  useEffect(() => {
+    if (step !== 0 || !site) return;
+    let live = true;
+    C(undefined);
     fail('');
-    try {
-      if (step === 0) {
-        list(await rpc<Car[]>('guest', 'cars', data));
-        go(1);
-      }
-      if (step === 2 && site && car) {
-        const r = await rpc<{ token: string }>('guest', 'hold', {
-          ...data,
-          brand: site.brand,
-          terms: site.terms,
-          agree: true,
-          total: quote(car).total,
-          car: car.id,
-          name,
-          phone,
-          pickup,
-          destination,
+    if (!valid) return;
+    const timer = setTimeout(() => {
+      rpc<Day[]>('guest', 'calendar', { slug, month, pickup, drop, days })
+        .then((rows) => {
+          if (live) {
+            C(rows);
+            D((d) => (rows.some((x) => x.day === d && x.count > 0) ? d : ''));
+          }
+        })
+        .catch((e) => {
+          if (live) fail(e.message);
         });
-        location.replace('#track=' + r.token);
+    }, 200);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [slug, site, step, month, pickup, drop, days, retry, valid]);
+  if (!site) return <Loading error={error} />;
+  const type = round ? 'round_trip' : 'one_way',
+    data = { slug, type, start: iso(start), end: iso(end) };
+  const km = road ? Math.round(road.meters / 100) / 10 : 0;
+  const q: Quote | undefined =
+    car && road
+      ? {
+          ...site,
+          route: { from: 'Pickup', to: 'Drop', km },
+          type,
+          upi: '',
+          car: car.name,
+          ...webFare(car.base, car.rate, km, round),
+        }
+      : undefined;
+  const timeNeeded = road
+    ? Math.ceil((road.seconds * (round ? 2 : 1)) / 60)
+    : 0;
+  const enough =
+    !!data.start &&
+    !!data.end &&
+    Date.parse(data.end) - Date.parse(data.start) >= timeNeeded * 60000;
+  const dateObj = new Date(month + 'T00:00:00Z');
+  function advance(n: number) {
+    const next = new Date(dateObj);
+    next.setUTCMonth(next.getUTCMonth() + n);
+    M(next.toISOString().slice(0, 10));
+    D('');
+  }
+  const dayReady = calendar?.some((d) => d.day === day && d.count > 0);
+  async function next() {
+    if (busy) return;
+    fail('');
+    wait(true);
+    try {
+      if (step === 0 && dayReady) {
+        const rows = await rpc<Car[]>('guest', 'cars', data);
+        list(rows);
+        select(
+          rows.filter((c) => c.available).length === 1
+            ? rows.find((c) => c.available)
+            : undefined,
+        );
+        go(1);
+      } else if (step === 1 && q && enough && km > 0) go(2);
+      else if (step === 2 && q && road && car && site) {
+        const { data: res, error: err } = await supabase!.functions.invoke(
+          'map-checkout',
+          {
+            body: {
+              ...data,
+              brand: site.brand,
+              terms: site.terms,
+              agree: true,
+              total: q.total,
+              previewKm: km,
+              car: car.id,
+              name,
+              phone,
+              points: road.points,
+            },
+          },
+        );
+        if (err || !res?.token)
+          throw Error(
+            res?.error ||
+              'Map checkout unavailable. Refresh availability or contact the operator.',
+          );
+        location.replace('#track=' + res.token);
       }
     } catch (e) {
       fail((e as Error).message);
@@ -207,6 +282,14 @@ function Search({ slug }: { slug: string }) {
       wait(false);
     }
   }
+  const schedule = (
+    <div className="cxSchedule">
+      <Icon name="calendar" />
+      <div>
+        {formatDateTimeIST(data.start)} → {formatDateTimeIST(data.end)} IST
+      </div>
+    </div>
+  );
   return (
     <Shell site={site} step={step}>
       {step > 0 && (
@@ -218,7 +301,8 @@ function Search({ slug }: { slug: string }) {
             go(step - 1);
           }}
         >
-          <Icon name="arrowLeft" /> Back
+          <Icon name="arrowLeft" />{' '}
+          {step === 1 ? 'Change dates' : 'Change car or route'}
         </button>
       )}
       <form
@@ -229,190 +313,277 @@ function Search({ slug }: { slug: string }) {
       >
         {step === 0 && (
           <>
-            <h2>Where are you going?</h2>
-            <div className="cxTabs">
-              {[false, true].map((x) => (
-                <button
-                  key={String(x)}
-                  type="button"
-                  aria-pressed={round === x}
-                  onClick={() => toggle(x)}
-                >
-                  <Icon name={x ? 'route' : 'arrowRight'} />
-                  {x ? 'Round trip' : 'One way'}
-                </button>
-              ))}
+            <h2>When do you travel?</h2>
+            <div className="cxTimes">
+              <label>
+                Pickup · IST
+                <input
+                  type="time"
+                  required
+                  value={pickup}
+                  onChange={(e) => H(e.target.value)}
+                />
+              </label>
+              <label>
+                End · IST
+                <input
+                  required
+                  type="time"
+                  value={drop}
+                  onChange={(e) => J(e.target.value)}
+                />
+              </label>
             </div>
-            <label>
-              Route
-              <select
-                value={index}
-                onChange={(e) => {
-                  choose(+e.target.value);
-                  A('');
-                  B('');
-                }}
-              >
-                {site.routes.map((r, i) => (
+            <label className="cxDays">
+              Trip ends
+              <select value={days} onChange={(e) => Z(+e.target.value)}>
+                {Array.from({ length: 31 }, (_, i) => (
                   <option key={i} value={i}>
-                    {r.from} → {r.to}
+                    {i === 0
+                      ? 'Same day'
+                      : i === 1
+                        ? 'Next day'
+                        : i + ' days later'}
                   </option>
                 ))}
               </select>
             </label>
-            <p>
-              <Icon name="mapPin" size={16} />
-              {route.km} km each way{round ? ' · Return to ' + route.from : ''}
-            </p>
-            <div className="cxPair">
-              <label>
-                Pickup · IST
-                <input
-                  required
-                  type="datetime-local"
-                  min={local(new Date(Date.now() + 45 * 60000))}
-                  value={start}
-                  onChange={(e) => S(e.target.value)}
-                />
-              </label>
-              <label>
-                {round ? 'Return by' : 'Drop by'} · IST
-                <input
-                  required
-                  type="datetime-local"
-                  value={end}
-                  min={start}
-                  onChange={(e) => E(e.target.value)}
-                />
-              </label>
+            <div className="cxMonth">
+              <button
+                type="button"
+                aria-label="Previous month"
+                disabled={month <= today.slice(0, 7) + '-01' || busy}
+                onClick={() => advance(-1)}
+              >
+                ‹
+              </button>
+              <b>
+                {dateObj.toLocaleString('en-IN', {
+                  month: 'long',
+                  year: 'numeric',
+                  timeZone: 'UTC',
+                })}
+              </b>
+              <button
+                type="button"
+                aria-label="Next month"
+                disabled={
+                  month.slice(0, 7) >=
+                    String(+today.slice(0, 4) + 2) + today.slice(4, 7) || busy
+                }
+                onClick={() => advance(1)}
+              >
+                ›
+              </button>
             </div>
+            {!valid ? (
+              <p role="alert">
+                Choose a later end time or a different end day. Maximum 30 days.
+              </p>
+            ) : !calendar ? (
+              <div className="cxWait">
+                {error ? (
+                  <button type="button" onClick={() => refresh(retry + 1)}>
+                    Reload calendar
+                  </button>
+                ) : (
+                  'Checking available cars…'
+                )}
+              </div>
+            ) : (
+              <div className="cxGrid">
+                {['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((s) => (
+                  <span key={s}>{s}</span>
+                ))}
+                {calendar.map((d, i) => (
+                  <button
+                    type="button"
+                    key={d.day}
+                    disabled={d.count <= 0 || busy}
+                    aria-label={
+                      d.day +
+                      ' · ' +
+                      (d.count < 0 ? 'Unavailable' : d.count + ' cars free')
+                    }
+                    aria-pressed={d.day === day}
+                    style={
+                      i === 0
+                        ? {
+                            gridColumnStart:
+                              ((dateObj.getUTCDay() + 6) % 7) + 1,
+                          }
+                        : undefined
+                    }
+                    onClick={() => D(d.day)}
+                  >
+                    <b>{+d.day.slice(-2)}</b>
+                    <small>
+                      {d.count > 0 ? (
+                        <>
+                          <Icon name="car" size={16} />
+                          {d.count}
+                        </>
+                      ) : d.count === 0 ? (
+                        'Full'
+                      ) : (
+                        '–'
+                      )}
+                    </small>
+                  </button>
+                ))}
+              </div>
+            )}
             <small>
-              Book at least 45 minutes ahead. Include stops in your end time.
+              Car counts match your selected hours. Choose a date at least 45
+              minutes ahead.
             </small>
-            <button className="cxAction" disabled={busy}>
-              {busy ? 'Checking…' : 'Check availability'}{' '}
+            {dayReady && schedule}
+            <button disabled={!dayReady || !valid || busy} className="cxAction">
+              {busy ? 'Checking…' : 'Choose a car'}
               <Icon name="arrowRight" />
             </button>
           </>
         )}
         {step === 1 && (
           <>
-            <h2>
-              {route.from} → {route.to}
-            </h2>
-            <small>
-              {round ? 'Round trip' : 'One way'} ·{' '}
-              {cars.filter((c) => c.available).length} available for your dates
-            </small>
+            <h2>Select your car</h2>
+            {schedule}
             {cars.map((v) => (
-              <section key={v.id} className="cxCar">
-                <strong>
-                  <Icon name="car" />
+              <button
+                key={v.id}
+                type="button"
+                className="cxPick"
+                disabled={!v.available}
+                aria-pressed={car?.id === v.id}
+                onClick={() => select(v)}
+              >
+                <Icon name="car" />
+                <span>
                   {v.name} · {v.seats} seats
-                </strong>
-                {v.available ? (
-                  <>
-                    <Breakdown q={quote(v)} />
-                    <button
-                      type="button"
-                      className="cxAction"
-                      onClick={() => {
-                        select(v);
-                        go(2);
-                      }}
-                    >
-                      Choose {v.name}
-                      <Icon name="chevronRight" />
-                    </button>
-                  </>
-                ) : (
-                  <p>Unavailable for this time</p>
-                )}
-              </section>
+                  <small>
+                    {v.available
+                      ? money(v.base) + ' base + ' + money(v.rate) + '/km'
+                      : 'Unavailable'}
+                  </small>
+                </span>
+                {car?.id === v.id && <Icon name="checkCircle" />}
+              </button>
             ))}
             {!cars.some((c) => c.available) && (
               <button type="button" onClick={() => go(0)}>
-                Change dates
+                Check another date
               </button>
+            )}
+            {car && (
+              <>
+                <div className="cxTabs">
+                  {[false, true].map((x) => (
+                    <button
+                      key={String(x)}
+                      type="button"
+                      aria-pressed={round === x}
+                      onClick={() => toggle(x)}
+                    >
+                      <Icon name={x ? 'route' : 'arrowRight'} />
+                      {x ? 'Round trip' : 'One way'}
+                    </button>
+                  ))}
+                </div>
+                <h2>Where are you going?</h2>
+                <button
+                  className="cxMap"
+                  type="button"
+                  disabled={!mapKey}
+                  onClick={() => map(true)}
+                >
+                  <Icon name="mapPin" />
+                  <span>
+                    {road ? 'Edit pickup & drop' : 'Set pickup & drop on map'}
+                    <small>Search, use GPS or place pins</small>
+                  </span>
+                  <Icon name="chevronRight" />
+                </button>
+                {!mapKey && (
+                  <p role="alert">
+                    Map service unavailable. Please contact the operator.
+                  </p>
+                )}
+                {road && q && (
+                  <>
+                    <div className="cxTrip">
+                      {road.points.map((p, i) => (
+                        <div key={i}>
+                          <b>{i ? 'B · Drop' : 'A · Pickup'}</b>
+                          <p>{p.label}</p>
+                        </div>
+                      ))}
+                      <strong>
+                        <Icon name="clock" />
+                        {duration(road.seconds * (round ? 2 : 1))} driving ·{' '}
+                        {q.km} km
+                      </strong>
+                    </div>
+                    {!enough && (
+                      <p role="alert">
+                        Your time window is too short. Allow more driving time
+                        and stops.
+                      </p>
+                    )}
+                    <Breakdown q={q} />
+                    <button className="cxAction" disabled={!enough || km <= 0}>
+                      Passenger details <Icon name="arrowRight" />
+                    </button>
+                  </>
+                )}
+              </>
             )}
           </>
         )}
-        {step === 2 && car && (
+        {step === 2 && car && road && q && (
           <>
             <h2>Passenger details</h2>
-            <div className="cxPair">
-              <label>
-                Full name
-                <input
-                  required
-                  minLength={2}
-                  maxLength={80}
-                  autoComplete="name"
-                  value={name}
-                  onChange={(e) => N(e.target.value)}
-                />
-              </label>
-              <label>
-                Mobile · +91
-                <input
-                  type="tel"
-                  autoComplete="tel-national"
-                  required
-                  inputMode="numeric"
-                  pattern="[6-9][0-9]{9}"
-                  maxLength={10}
-                  value={phone}
-                  onChange={(e) => P(e.target.value)}
-                />
-              </label>
-            </div>
-            <label>
-              Pickup in {route.from}
-              <input
-                required
-                minLength={2}
-                maxLength={160}
-                placeholder="Address or landmark"
-                value={pickup}
-                onChange={(e) => A(e.target.value)}
-              />
-            </label>
-            <label>
-              Drop in {route.to}
-              <input
-                required
-                minLength={2}
-                maxLength={160}
-                placeholder="Address or landmark"
-                value={destination}
-                onChange={(e) => B(e.target.value)}
-              />
-            </label>
-            {mapKey && (
-              <button type="button" onClick={() => map(true)}>
-                <Icon name="mapPin" /> Pick points on map
-              </button>
-            )}
-            <small>
-              Map points help your driver. The operator’s published route
-              distance sets the estimate.
-            </small>
+            {schedule}
             <strong>
-              {car.name} · {start.replace('T', ' ')} to {end.replace('T', ' ')}{' '}
-              IST
+              {car.name} · {round ? 'Round trip' : 'One way'}
             </strong>
-            <Breakdown q={quote(car)} />
-            <strong>Operator terms</strong>
+            <p>
+              {road.points[0].label} → {road.points[1].label}
+            </p>
+            <label>
+              Full name
+              <input
+                required
+                minLength={2}
+                maxLength={80}
+                value={name}
+                autoComplete="name"
+                onChange={(e) => N(e.target.value)}
+              />
+            </label>
+            <label>
+              Mobile · +91
+              <input
+                type="tel"
+                required
+                inputMode="numeric"
+                pattern="[6-9][0-9]{9}"
+                maxLength={10}
+                value={phone}
+                onChange={(e) => P(e.target.value)}
+              />
+            </label>
+            <Breakdown q={q} />
+            <strong>Cancellation & extra charges</strong>
             <p>{site.terms}</p>
             <label className="cxCheck">
-              <input type="checkbox" required />I accept the terms and agree to
-              share my details with {site.brand}. The operator will verify my
-              payment.
+              <input type="checkbox" required />I accept these terms. My contact
+              and route details will be shared with {site.brand} after the
+              operator verifies the advance.
             </label>
-            <button disabled={busy} className="cxAction">
+            <button className="cxAction" disabled={busy}>
               {busy
-                ? 'Checking slot…'
-                : 'Hold for 10 min · ' + money(quote(car).advance)}
+                ? 'Verifying route…'
+                : 'Continue to UPI · ' + money(q.advance)}
               <Icon name="arrowRight" />
             </button>
           </>
@@ -424,13 +595,11 @@ function Search({ slug }: { slug: string }) {
           <Planner
             guest
             lang="en"
-            labels={[pickup || route.from, destination || route.to]}
+            labels={road?.points.map((p) => p.label) || ['', '']}
+            saved={road}
             close={() => map(false)}
-            onApply={({ points }) => {
-              const label = (i: number) =>
-                points[i].label.slice(0, 120) + ' (' + coord(points[i]) + ')';
-              A(label(0));
-              B(label(1));
+            onApply={(value) => {
+              R(value);
               map(false);
             }}
           />
@@ -444,7 +613,6 @@ function Tracking({ token }: { token: string }) {
     [error, fail] = useState(''),
     [busy, wait] = useState(false),
     [utr, U] = useState(''),
-    [proof, file] = useState<File>(),
     [now, tick] = useState(Date.now()),
     [offset, diff] = useState(0);
   async function run(op: string) {
@@ -453,8 +621,7 @@ function Tracking({ token }: { token: string }) {
     try {
       const row = await rpc<RequestRow>('guest', op, {
         token,
-        utr,
-        proof: op === 'submit' && proof ? await compress(proof) : null,
+        utr: op === 'submit' ? utr : undefined,
       });
       diff(Date.parse(row.server) - Date.now());
       tick(Date.now());
@@ -495,7 +662,7 @@ function Tracking({ token }: { token: string }) {
       am: q.advance.toFixed(2),
       cu: 'INR',
       tn: 'Trip ' + token.slice(0, 8),
-      tr: q.paymentRef || ('SB'+token.slice(0,8)),
+      tr: q.paymentRef || 'SB' + token.slice(0, 8),
     })
       .toString()
       .replaceAll('+', '%20');
@@ -510,7 +677,24 @@ function Tracking({ token }: { token: string }) {
   };
   return (
     <Shell site={q} step={hold ? 3 : 4}>
-      <h2>{hold ? 'Pay ' + money(q.advance) + ' directly' : label[r.state]}</h2>
+      <div className="cxPayment">
+        <Icon
+          name={
+            hold ? 'wallet' : r.state === 'confirmed' ? 'checkCircle' : 'clock'
+          }
+          size={24}
+        />
+        <div>
+          <small>{hold ? '5% ADVANCE · UPI' : 'BOOKING STATUS'}</small>
+          <h2>
+            {hold
+              ? seconds
+                ? money(q.advance)
+                : 'Payment window closed'
+              : label[r.state]}
+          </h2>
+        </div>
+      </div>
       <small>
         Request {token.slice(0, 8).toUpperCase()} · Save this private link to
         return.
@@ -524,18 +708,26 @@ function Tracking({ token }: { token: string }) {
             Hold expires in {Math.floor(seconds / 60)}:
             {String(seconds % 60).padStart(2, '0')}
           </strong>
-          <QR value={pay} />
-          <strong>
-            {q.brand} · {q.upi}
-          </strong>
-          <a className="cxAction" href={pay}>
-            Open UPI app · {money(q.advance)}
-          </a>
-          <Copy value={q.upi} label="Copy UPI ID" />
-          <small>
-            Check the bank payee and amount. Pay once. Return here with your
-            bank reference. Never share your PIN.
-          </small>
+          <section className="cxBank">
+            <strong>
+              <Icon name="landmark" /> Pay directly to {q.brand}
+            </strong>
+            <b>{q.upi}</b>
+            <small>
+              Check the payee shown by your bank. Stop if it does not match.
+            </small>
+            <a className="cxAction" href={pay}>
+              <Icon name="wallet" />
+              Pay with UPI app · {money(q.advance)}
+            </a>
+            <div className="cxDivider">OR SCAN WITH ANOTHER PHONE</div>
+            <QR value={pay} />
+            <Copy value={q.upi} label="Copy UPI ID" />
+            <small>
+              Pay once. If your phone doesn’t open an app, use the QR or copied
+              ID. Return with the UTR. Enter your PIN only in your UPI app.
+            </small>
+          </section>
         </>
       )}
       {(hold || r.state === 'review') && !seconds && (
@@ -565,18 +757,17 @@ function Tracking({ token }: { token: string }) {
               onChange={(e) => U(e.target.value.replace(/\D/g, ''))}
             />
           </label>
-          <label>
-            Payment screenshot · optional
-            <input
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              onChange={(e) => file(e.target.files?.[0])}
-            />
-          </label>
+          {utr.length === 12 && new Set(utr).size < 2 && (
+            <p role="alert">Enter the actual bank reference.</p>
+          )}
           <small>
-            Crop out unrelated details. Only the operator reviews your proof.
+            Use the 12-digit UPI reference in your bank transaction details. A
+            UTR starts manual verification. No PIN or screenshot needed.
           </small>
-          <button className="cxAction" disabled={busy}>
+          <button
+            className="cxAction"
+            disabled={busy || utr.length !== 12 || new Set(utr).size < 2}
+          >
             Submit UTR for verification
           </button>
           {hold && (

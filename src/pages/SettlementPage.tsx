@@ -1,3 +1,4 @@
+import {useDecision} from '../components/useDecision';
 import { lifecycle } from '../i18n/translations';
 import { tripAction } from '../lib/offlineSync';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
@@ -75,6 +76,7 @@ function currentIstHHMM(): string {
 }
 
 export function SettlementPage() {
+  const {ask,decision,title:confirmText}=useDecision();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { user, profile } = useAuth();
@@ -780,7 +782,7 @@ export function SettlementPage() {
       invoiceKind: 'final',
     });
 
-    if (!window.confirm(words.approve + ' ' + formatINR(total))) return;
+    if (!await ask(words.approve + ' ' + formatINR(total),confirmText)) return;
     setSavingAction(createBill ? 'bill' : 'later');
     try {
       const queued = await tripAction(
@@ -1823,6 +1825,7 @@ export function SettlementPage() {
           </div>
         </section>
       </form>
+    {decision}
     </Page>
   );
 }

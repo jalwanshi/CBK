@@ -42,11 +42,10 @@ type Desk = {
   fleet: Car[];
   requests: Entry[];
 };
-const empty = { from: '', to: '', km: 0 };
+
 export default function ConnectDesk() {
   const [desk, set] = useState<Desk>(),
     [tab, go] = useState('Reviews'),
-    [routes, edit] = useState<Route[]>([empty]),
     [logo, L] = useState<string>(),
     [terms, T] = useState(''),
     [cars, C] = useState<string[]>([]),
@@ -61,7 +60,6 @@ export default function ConnectDesk() {
       const d = await rpc<Desk>('owner', op, args);
       set(d);
       if (!desk || op === 'save') {
-        edit(d.site.routes.length ? d.site.routes : [empty]);
         L(d.site.logo);
         T(d.site.terms);
         C(d.site.cars);
@@ -117,7 +115,7 @@ export default function ConnectDesk() {
             {tab === 'Website' ? (
               <div className="cxLayout">
                 <aside>
-                  <strong>
+                  <strong className="publishing52" data-live={!!desk.site.live}>
                     <Icon name="qrCode" />
                     {desk.site.live ? 'Published' : 'Paused'}
                   </strong>
@@ -178,9 +176,9 @@ export default function ConnectDesk() {
                     {desk.phone} · {desk.upi || 'Add merchant UPI in Profile'}
                   </p>
                   <small>
-                    Publishing shares your business name, contact, routes,
-                    selected car names, rates and payment ID. Verify your bank
-                    payee before sharing.
+                    Publishing shares your business name, contact, selected car
+                    names, rates and payment ID. Verify your bank payee before
+                    sharing.
                   </small>
                   <strong>
                     <Icon name="car" /> Cars & prices
@@ -209,48 +207,18 @@ export default function ConnectDesk() {
                     Edit rates in Vehicles. Base is charged once per trip. Both
                     directions use the same per-km rate.
                   </small>
-                  <strong>
-                    <Icon name="route" /> Routes · one-way distance
-                  </strong>
-                  {routes.map((route, i) => (
-                    <div key={i} className="cxRoute">
-                      {(['from', 'to', 'km'] as const).map((k) => (
-                        <label key={k}>
-                          {k === 'km' ? 'KM' : k === 'from' ? 'From' : 'To'}
-                          <input
-                            type={k === 'km' ? 'number' : 'text'}
-                            step={k === 'km' ? 0.1 : undefined}
-                            value={route[k] || ''}
-                            onChange={(e) =>
-                              edit(
-                                routes.map((r, j) =>
-                                  i !== j
-                                    ? r
-                                    : {
-                                        ...r,
-                                        [k]:
-                                          k === 'km'
-                                            ? Number(e.target.value)
-                                            : e.target.value,
-                                      },
-                                ),
-                              )
-                            }
-                          />
-                        </label>
-                      ))}
-                      <button
-                        aria-label="Remove route"
-                        onClick={() => edit(routes.filter((_, j) => j !== i))}
-                      >
-                        <Icon name="trash" size={16} />
-                      </button>
-                    </div>
-                  ))}
-                  <button onClick={() => edit([...routes, empty])}>
-                    <Icon name="plus" />
-                    Add route
-                  </button>
+                  <div className="cxTrip">
+                    <strong>
+                      <Icon name="route" /> Map-based pricing
+                    </strong>
+                    <small>
+                      Customers can choose any driving route. One-way road
+                      distance is doubled for round trips. The base applies
+                      once. Previous fixed routes are saved but no longer
+                      determine the fare. Pause bookings if you only serve
+                      specific routes.
+                    </small>
+                  </div>
                   <label>
                     Cancellation, extra charges & refunds
                     <textarea
@@ -264,7 +232,14 @@ export default function ConnectDesk() {
                   <button
                     className="cxAction"
                     disabled={busy}
-                    onClick={() => run('save', { cars, terms, routes, logo })}
+                    onClick={() =>
+                      run('save', {
+                        cars,
+                        terms,
+                        routes: desk.site.routes,
+                        logo,
+                      })
+                    }
                   >
                     Save & publish
                   </button>
@@ -320,7 +295,6 @@ function Review({
   const [action, choose] = useState(''),
     [message, M] = useState(''),
     [refund, F] = useState(''),
-    [proof, show] = useState(''),
     [credit, A] = useState(false),
     [matched, B] = useState(false);
   const url = track(slug, r.token);
@@ -331,16 +305,25 @@ function Review({
         {r.bookingStatus || r.state} · {money(r.quote.advance)} ·{' '}
         {r.token.slice(0, 8).toUpperCase()}
       </strong>
-      <h2>{r.rider}</h2>
+      <h2>{r.booking ? r.rider : 'Payment review'}</h2>
       <small>
-        {date(r.submitted || r.created)} IST · {r.phone}
+        {date(r.submitted || r.created)} IST {r.booking ? ' · ' + r.phone : ''}
       </small>
-      <Itinerary r={r} />
-      <details>
-        <summary>Fare & accepted terms</summary>
-        <Breakdown q={r.quote} />
-        <p>{r.quote.terms}</p>
-      </details>
+      {r.booking ? (
+        <>
+          <Itinerary r={r} />
+          <details>
+            <summary>Fare & accepted terms</summary>
+            <Breakdown q={r.quote} />
+            <p>{r.quote.terms}</p>
+          </details>
+        </>
+      ) : (
+        <small>
+          Contact and journey details stay private until you verify the bank
+          credit and confirm this booking.
+        </small>
+      )}
       {r.utr && (
         <>
           <strong>UTR {r.utr}</strong>
@@ -358,48 +341,34 @@ function Review({
           {r.message} {r.refund_ref}
         </p>
       )}
-      {r.hasProof && (
-        <button
-          onClick={() =>
-            rpc<string>('owner', 'proof', { token: r.token })
-              .then(show)
-              .catch(() => show('error'))
-          }
-        >
-          View proof
-        </button>
+      {r.booking && (
+        <div className="cxPair">
+          <a href={'tel:' + r.phone}>
+            <Icon name="phone" />
+            Call
+          </a>
+          <a
+            target="_blank"
+            rel="noreferrer"
+            href={
+              'https://wa.me/91' +
+              r.phone +
+              '?text=' +
+              encodeURIComponent(
+                r.quote.brand +
+                  ' • ' +
+                  (r.number || 'Trip request') +
+                  ' · ' +
+                  (r.bookingStatus || r.state) +
+                  ' ' +
+                  url,
+              )
+            }
+          >
+            WhatsApp
+          </a>
+        </div>
       )}
-      {proof === 'error' ? (
-        <p>Refresh and try again.</p>
-      ) : (
-        proof && <img src={proof} alt="Customer payment proof" />
-      )}
-      <div className="cxPair">
-        <a href={'tel:' + r.phone}>
-          <Icon name="phone" />
-          Call
-        </a>
-        <a
-          target="_blank"
-          rel="noreferrer"
-          href={
-            'https://wa.me/91' +
-            r.phone +
-            '?text=' +
-            encodeURIComponent(
-              r.quote.brand +
-                ' • ' +
-                (r.number || 'Trip request') +
-                ' · ' +
-                (r.bookingStatus || r.state) +
-                ' ' +
-                url,
-            )
-          }
-        >
-          WhatsApp
-        </a>
-      </div>
       {r.booking ? (
         <>
           <a href={'/bookings/' + r.booking}>{r.number} · Open booking</a>
@@ -470,7 +439,8 @@ function Review({
                         checked={matched}
                         onChange={(e) => B(e.target.checked)}
                       />
-                      UTR, payer and amount match this request.
+                      I matched the exact UTR and amount to a unique bank
+                      credit.
                     </label>
                   </>
                 ) : (

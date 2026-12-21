@@ -4681,3 +4681,9 @@ export function lifecycle(lang:string) {
     draft:l('Invoice preview','बिल पूर्वावलोकन','Invoice preview')
   }
 }
+
+export const workspaceCopy = {
+  en: {car:'Name, number or fuel',route:'Pickup or destination',online:'Online bookings',site:'Website, QR and UPI review',alerts:'Alerts',display:'Display',backup:'Backup',empty:'No matches found.',confirm:'Confirm',ok:'OK'},
+  hi: {car:'नाम, नंबर या ईंधन',route:'पिकअप या गंतव्य',online:'ऑनलाइन बुकिंग',site:'वेबसाइट, QR और UPI जाँच',alerts:'सूचनाएँ',display:'भाषा और थीम',backup:'बैकअप',empty:'कोई परिणाम नहीं मिला।',confirm:'पुष्टि करें',ok:'ठीक है'},
+  hinglish: {car:'Naam, number ya fuel',route:'Pickup ya destination',online:'Online bookings',site:'Website, QR aur UPI verification',alerts:'Alerts',display:'Display',backup:'Backup',empty:'Koi match nahi mila.',confirm:'Confirm karein',ok:'OK'}
+} as const;

@@ -894,7 +894,7 @@ export function BookingDetailPage() {
           </dl>
 
           {/* 4 Independent Status Badges */}
-          <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+          <div className="statuses52 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
             <div className="rounded-xl bg-[var(--surface-sunken)] p-2.5">
               <p className="text-[11px] text-[var(--text-muted)]">
                 {t.bookingV3.detailLabels.bookingStatus}
@@ -932,7 +932,7 @@ export function BookingDetailPage() {
           {/* Quick Share / WhatsApp / Print + Journey Actions */}
           {bStatus === 'confirmed' ? (
             <div className="space-y-2 pt-1">
-              <div className="grid grid-cols-4 gap-2">
+              <div className="quick52 grid grid-flow-col auto-cols-fr gap-2">
                 <button
                   type="button"
                   onClick={openConfirmationReceiptModal}

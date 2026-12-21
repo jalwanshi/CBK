@@ -107,7 +107,7 @@ export function BookingReceiptPage() {
         </section>
         <section className="box51">
           {web && (
-            <div style={{ overflowWrap: 'anywhere' }}>
+            <div className="receipt52">
               <strong>
                 {web.type === 'round_trip' ? 'Round trip' : 'One way'} ·{' '}
                 {data.operator_phone}
@@ -115,13 +115,13 @@ export function BookingReceiptPage() {
               <p>Passenger · {web.rider}</p>
               <p>Scheduled end · {formatDateTimeIST(data.end_at)} IST</p>
               <p>
-                Original estimate · {formatINR(web.base)} base +{' '}
+                <b>Original estimate</b> {formatINR(web.base)} base +{' '}
                 {web.km / (web.type === 'round_trip' ? 2 : 1)} km ×{' '}
                 {web.type === 'round_trip' ? 2 : 1} × {formatINR(web.rate)}/km ={' '}
                 {formatINR(web.total)}
               </p>
               <p>
-                {web.payment_no} · 5% UPI advance · {formatINR(web.advance)} ·
+                <b><Icon name="checkCircle" size={16}/>5% UPI advance · {formatINR(web.advance)}</b>{web.payment_no} ·
                 UTR ••••{web.utr}
               </p>
               <p>
@@ -129,7 +129,7 @@ export function BookingReceiptPage() {
                 operator. Included in payment history.
               </p>
               <p style={{ whiteSpace: 'pre-line' }}>
-                Agreed terms · {web.terms}
+                <b>Agreed terms</b>{web.terms}
               </p>
             </div>
           )}
